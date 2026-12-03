@@ -3,32 +3,56 @@ import { PRESETS } from '../lib/locations.js';
 import { searchPlaces } from '../api/geocoding.js';
 
 // Preset dropdown + free-text place search (Open-Meteo geocoding).
+//
+// A search ends in one of three visibly different states, never conflated:
+//   results — a clickable list
+//   empty   — the geocoder answered and found nothing ("No places match …")
+//   error   — the geocoder could not be reached or returned an error. This used
+//             to be swallowed into an empty list, so an outage looked exactly
+//             like a typo.
 export default function LocationPicker({ location, onChange }) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
   const [open, setOpen] = useState(false);
   const [searching, setSearching] = useState(false);
+  const [error, setError] = useState(null);
+  // The query the current results / empty / error state belongs to.
+  const [settledQuery, setSettledQuery] = useState('');
   const boxRef = useRef(null);
 
-  // Debounced search.
+  // Debounced search. `cancelled` drops a slow response that lands after the
+  // user has already typed something else.
   useEffect(() => {
     if (!query.trim()) {
       setResults([]);
+      setError(null);
+      setSettledQuery('');
       return;
     }
+    let cancelled = false;
     const t = setTimeout(async () => {
       setSearching(true);
+      setOpen(true);
       try {
         const r = await searchPlaces(query);
+        if (cancelled) return;
         setResults(r);
-        setOpen(true);
-      } catch {
+        setError(null);
+      } catch (err) {
+        if (cancelled) return;
         setResults([]);
+        setError(err?.message || 'search failed');
       } finally {
-        setSearching(false);
+        if (!cancelled) {
+          setSettledQuery(query.trim());
+          setSearching(false);
+        }
       }
     }, 350);
-    return () => clearTimeout(t);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
   }, [query]);
 
   // Close on outside click.
@@ -65,24 +89,34 @@ export default function LocationPicker({ location, onChange }) {
           placeholder="Search any place…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          onFocus={() => results.length && setOpen(true)}
+          onFocus={() => settledQuery && setOpen(true)}
         />
-        {open && (results.length > 0 || searching) && (
-          <div className="search-results">
-            {searching && <div>Searching…</div>}
-            {results.map((r) => (
-              <div
-                key={`${r.lat},${r.lon}`}
-                onClick={() => {
-                  onChange({ name: r.label, lat: r.lat, lon: r.lon });
-                  setQuery('');
-                  setResults([]);
-                  setOpen(false);
-                }}
-              >
-                {r.label}
+        {open && (searching || settledQuery) && (
+          <div className="search-results" aria-busy={searching}>
+            {searching && <div className="search-status">Searching…</div>}
+            {!searching && error && (
+              <div className="search-status search-error" role="alert">
+                ⚠ Place search failed — the geocoding service didn’t answer ({error}). Try again, or pick a preset.
               </div>
-            ))}
+            )}
+            {!searching && !error && results.length === 0 && (
+              <div className="search-status">No places match “{settledQuery}”.</div>
+            )}
+            {!searching &&
+              results.map((r) => (
+                <div
+                  key={`${r.lat},${r.lon}`}
+                  onClick={() => {
+                    onChange({ name: r.label, lat: r.lat, lon: r.lon });
+                    setQuery('');
+                    setResults([]);
+                    setSettledQuery('');
+                    setOpen(false);
+                  }}
+                >
+                  {r.label}
+                </div>
+              ))}
           </div>
         )}
       </div>

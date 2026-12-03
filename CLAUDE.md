@@ -27,10 +27,13 @@ fetched directly from the browser. All data sources are **keyless/public**.
 
 ## Architecture
 ```
-browser ──► NWS, Open-Meteo, GOES CDN, Windy embeds   (CORS-OK / framable, direct)
-   └──► /api/* ──► Express proxy ──► SPC outlooks, NDOT 511, Zoom Earth, Tropical Tidbits
+browser ──► NWS, Open-Meteo, BigDataCloud, GOES CDN, Windy embeds   (CORS-OK / framable, direct)
+   └──► /api/* ──► Express proxy ──► SPC outlooks, Tropical Tidbits
+link-out only (no embed, no proxy): NDOT 511 (nvroads.com), Zoom Earth
 ```
 - Direct browser APIs: `src/api/*.js` (nws, openMeteo, geocoding, soundingProfile)
+  - geocoding: Open-Meteo place search + **BigDataCloud** reverse geocode
+    (`api.bigdatacloud.net/data/reverse-geocode-client`, keyless, CORS-enabled)
 - Proxy + inline-image/embeds: `server/index.js`
 - Diagnostics math: `src/lib/diagnostics.js`
 - Rule-based analysis, 18-h hazard assessment, briefing: `src/lib/analysis.js`
@@ -43,9 +46,10 @@ browser ──► NWS, Open-Meteo, GOES CDN, Windy embeds   (CORS-OK / framable,
 
 ## Proxy routes (server/index.js)
 - `/api/spc-outlook?img=day1cat|day2cat|day1fire|day2fire` — SPC outlooks
-- `/api/ndot` — NDOT 511 reverse proxy (strips X-Frame-Options, injects `<base>`)
-- `/api/zoomearth` — Zoom Earth reverse proxy (same XFO-strip + `<base>` trick; live satellite + tropical storm/hurricane tracking. View steered client-side via iframe URL hash `#view=lat,lon,zoomz`)
+- `/api/ndot` — NDOT 511 reverse proxy. **No longer used by the UI** (Roads is a link-out
+  tile since 2026-12-03, see gotchas); kept only until it is deliberately removed.
 - `/api/model`, `/api/model-info?model=gfs|rrfs|ecmwf` — Tropical Tidbits model maps (Referer + latest-run resolution; whitelisted)
+- (`/api/zoomearth` was deleted 2026-12-03 — Zoom Earth is a link-out panel.)
 
 ## Upstream gotchas (already handled — keep these in mind)
 - Open-Meteo GFS PWAT var is `total_column_integrated_water_vapour` (not `precipitable_water`).
@@ -63,8 +67,15 @@ browser ──► NWS, Open-Meteo, GOES CDN, Windy embeds   (CORS-OK / framable,
   RainViewer over a CARTO basemap) was removed 2026-12-03: CARTO tiles now render an
   "API KEY REQUIRED" watermark with HTTP 200 (so nothing errors), and RainViewer's free
   tier caps zoom at 7. Do not re-add a CARTO basemap or a keyed tile source.
-- NDOT (nvroads.com) blocks framing (X-Frame-Options) → proxied; its live data layer may still be cross-origin-blocked (base map loads, incidents may not). Caltrans QuickMap embeds directly.
-- Zoom Earth (zoom.earth) blocks framing (X-Frame-Options: SAMEORIGIN) → proxied like NDOT (strip XFO, strip CSP `<meta>`, inject `<base>`). Heavy SPA: tiles/imagery should paint, but its cross-origin live storm data may be partially blocked → panel keeps an "Open full site ↗" fallback.
+- NDOT (nvroads.com) → **link-out tile, not an embed** (2026-12-03). Its map uses a Google
+  Maps key restricted to NDOT's domain, so any copy served from here fails with
+  `RefererNotAllowedMapError` — no header stripping fixes a referer-locked key. NDOT
+  road-status *data* shows a distinct "not configured" state: NDOT's 511 feed needs a
+  developer key and we are keyless. Caltrans QuickMap still embeds directly.
+- Zoom Earth (zoom.earth) → **link-out panel** (`ZoomEarth.jsx`), pre-centered via the URL
+  hash `#view=lat,lon,zoomz`. It sends X-Frame-Options: SAMEORIGIN and its imagery never
+  painted reliably inside a proxied iframe; the proxy route is deleted.
+- **Liftie is out** (Cloudflare challenge). Do not attempt any bypass.
 - Windy (embed.windy.com/embed2.html) **allows framing** → embedded directly, no proxy. Three independent panels (`src/components/WindyMaps.jsx`: radar+lightning, wind, waves) sharing a `WindyEmbed` helper. Centered via `lat`/`lon`/`detailLat`/`detailLon`/`zoom`/`overlay` URL params built from the selected-city `location` state; `key={src}` remounts (re-centers) the iframe on city change. Keyless basic embed. Waves overlay only has data over oceans (blank for inland defaults like Tahoe).
 - **NOAA MAG is access-blocked (403)** to non-browser clients → model maps come from Tropical Tidbits (`mslp_pcpn`, `ref_frzn`, `mslp_wind`, `apcpn`; regions `us`/`wus`).
   **NAM is gone** from TT (no runs, dropped from its model menu) and from Open-Meteo

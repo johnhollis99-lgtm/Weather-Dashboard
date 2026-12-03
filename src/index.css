@@ -1323,3 +1323,11 @@ body.wx-standalone { background: #12161d; color: #e9eff5; }
 /* Hub plate behind the dial numerals — the needle passes behind it, so the
    speed stays readable at every bearing. */
 .wx-dash .wd-hub { fill: var(--surface-1); stroke: var(--edge); stroke-width: 1; }
+
+/* LocationPicker status rows (searching / no results / failed) — not clickable,
+   so they opt out of the result-row hover. The failed state reads as an error,
+   distinct from an honest "no results". */
+.wx-dash .search-results .search-status { cursor: default; color: var(--text-dim); }
+.wx-dash .search-results .search-status:hover { background: none; color: var(--text-dim); }
+.wx-dash .search-results .search-error,
+.wx-dash .search-results .search-error:hover { color: var(--warn); background: var(--warn-bg); }

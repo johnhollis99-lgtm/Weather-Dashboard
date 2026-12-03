@@ -1,7 +1,7 @@
 # WX Dashboard — local meteorological dashboard
 
 A standalone weather/meteorology dashboard for the western U.S. (default: **Lake
-Tahoe**). It pulls live data straight from NWS, Open-Meteo, RainViewer and the
+Tahoe**). It pulls live data straight from NWS, Open-Meteo and the
 GOES-18 CDN in the browser, and routes the sources that block hotlinking
 (**SPC outlooks** and **Tropical Tidbits model maps**) through a tiny bundled
 Express proxy so they render as **real inline images**.
@@ -131,13 +131,12 @@ You get a full-screen home-screen app with the radar icon. Regenerate icons with
 | **Hazards & warnings** | NWS + SPC + *derived* | ① official NWS active alerts ② official probabilistic (NWS PoP/PoT + SPC Day-1/2 convective & fire outlooks, proxied) ③ **derived** 18-h likelihood for thunder / dry lightning / gusty-downburst winds / snow / fire — clearly marked *not official* |
 | **Wind** | NWS gridpoint + Open-Meteo | surface wind/gusts (both), transport wind, 500 mb wind; 18-h gust timeline; wind-advisory/high-wind flags |
 | **Snow** | Open-Meteo GFS + NWS gridpoint | snowfall (18 h + daily), snow depth, snow/freezing level; Tahoe lake-level (6,225 ft) + pass comparison |
-| Live radar | RainViewer + Leaflet | animated past + nowcast frames, play/pause, scrubber; **NWS-style (NEXRAD Level-III) palette** |
-| **High-res radar** | Iowa State Mesonet (NEXRAD N0Q) + Leaflet | interactive base-reflectivity composite, pan/zoom, nearest WSR-88D marked |
+| Radar | Windy.com embed | radar + lightning, centered on the selected location (keyless basic embed, no proxy) |
 | GOES-West satellite | NOAA/NESDIS/STAR GOES-18 | band switcher (GeoColor / WV08 default / WV09 / IR13 / Air Mass), regional sector ↔ full disk |
-| **Model forecast maps** | Tropical Tidbits (GFS / NAM / ECMWF) | latest full model run, proxied inline; fields: precip+MSLP, precip type (sim. radar), 10 m wind, total precip; Western-US/CONUS; 3-hourly forecast-hour slider + play |
+| **Model forecast maps** | Tropical Tidbits (GFS / RRFS / ECMWF) | latest full model run, proxied inline; fields: precip+MSLP, precip type (sim. radar), 10 m wind, total precip; Western-US/CONUS; 3-hourly forecast-hour slider + play |
 | Air quality | Open-Meteo air-quality | US AQI, PM2.5/PM10/ozone, color category, 24h trend |
 | Forecast confidence | Open-Meteo **ensemble** (gfs_seamless) | daily precip member spread = confidence |
-| **Road conditions** | Caltrans QuickMap + NDOT 511 | embedded official maps; Caltrans default (CA), NDOT toggle (NV, via header-stripping proxy); CA/NV only |
+| **Road conditions** | Caltrans QuickMap + NDOT 511 | Caltrans map embedded (CA default); NDOT toggle (NV) is a link-out tile to nvroads.com; CA/NV only |
 | Extended forecast | NWS multi-day periods | with icons |
 
 **Derived values computed in-app:** 850–700 & 700–500 mb lapse rates (°C/km),
@@ -160,7 +159,7 @@ exactly what failed and why.
 ## Architecture
 
 ```
-browser  ──►  NWS / Open-Meteo / RainViewer / GOES CDN      (CORS-friendly, direct)
+browser  ──►  NWS / Open-Meteo / GOES CDN / Windy embeds    (CORS-friendly, direct)
    │
    └──►  Vite dev server (5173)  ──/api/*──►  Express proxy (3001)  ──►  SPC outlooks,
                                                 (pipes images back inline)      Tropical Tidbits
@@ -181,13 +180,13 @@ browser  ──►  NWS / Open-Meteo / RainViewer / GOES CDN      (CORS-friendly
 - SPC outlooks are `.png` (`day1otlk.png`, `fire_wx/day1otlk_fire.png`, …) and are still
   proxied inline for the Hazards panel.
 - GOES `wus` sector publishes 1000×1000 images while `psw`/`pnw` publish 1200×1200.
-- High-res radar uses the IEM NEXRAD **N0Q** tile cache (keyless, `Access-Control-Allow-Origin: *`).
-- Model maps: NOAA **MAG** is now fully access-blocked (HTTP 403) to non-browser clients, so model graphics come from **Tropical Tidbits** (`mslp_pcpn`, `ref_frzn`, `mslp_wind`, `apcpn`). TT hotlink-protects images, so `/api/model` fetches them with a `Referer` and resolves the latest available run; `/api/model-info` reports the run + frame count. Inputs are whitelisted (model/field/region/frame) — not an open proxy. NAM has no `wus` region, so the panel offers CONUS/N. America for NAM.
-- **NDOT 511 (nvroads.com)** sends `X-Frame-Options: SAMEORIGIN`, so it's served
-  through `/api/ndot`, which strips that header and injects `<base href>` so the
-  map loads inline. Its live-incident data layer may still be blocked by the
-  upstream's cross-origin policy — if it doesn't paint, use "Open full site ↗".
-  Caltrans QuickMap has no such header and is embedded directly.
+- Model maps: NOAA **MAG** is now fully access-blocked (HTTP 403) to non-browser clients, so model graphics come from **Tropical Tidbits** (`mslp_pcpn`, `ref_frzn`, `mslp_wind`, `apcpn`). TT hotlink-protects images, so `/api/model` fetches them with a `Referer` and resolves the latest available run; `/api/model-info` reports the run + frame count. Inputs are whitelisted (model/field/region/frame) — not an open proxy.
+- **NDOT 511 (nvroads.com)** is a link-out tile, not an embed. Its map is drawn
+  with a Google Maps key restricted to NDOT's own domain, so a copy served from
+  here fails with `RefererNotAllowedMapError` however the framing headers are
+  handled. NDOT road-status data is shown as "not configured" (its 511 feed
+  needs a developer key; this dashboard is keyless). Caltrans QuickMap has no
+  such restriction and is embedded directly.
 - **Derived hazard probabilities are Claude's interpretation, not official.**
   Official NWS/SPC products are always labeled as such alongside them.
 
@@ -217,5 +216,5 @@ npm run preview   # serve the built UI (still needs the proxy: npm run dev:serve
 
 For situational awareness and educational use only. **NOT** for operational,
 aviation, marine, or life-safety decisions. Always consult official NWS forecasts
-and warnings. Data © their respective providers (NWS/NOAA, Open-Meteo, RainViewer, Tropical Tidbits,
+and warnings. Data © their respective providers (NWS/NOAA, Open-Meteo, Windy.com, Tropical Tidbits,
 NOAA/NESDIS/STAR, NOAA SPC, University of Wyoming).
