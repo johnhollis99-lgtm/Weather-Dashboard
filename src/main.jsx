@@ -4,7 +4,6 @@ import App from './App.jsx';
 import SoundingDemo from './SoundingDemo.jsx';
 import { UnitsProvider } from './lib/unitsContext.jsx';
 import './index.css';
-import 'leaflet/dist/leaflet.css';
 
 // Lightweight hash "route": #sounding-demo renders the offline Skew-T gallery.
 const isDemo = () => window.location.hash.replace(/^#\/?/, '') === 'sounding-demo';

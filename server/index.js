@@ -5,7 +5,7 @@
 // them server-side and pipe the bytes back so the frontend can render them as
 // REAL INLINE <img> elements instead of click-out links.
 //
-// CORS-friendly sources (NWS, Open-Meteo, RainViewer, GOES CDN) are fetched
+// CORS-friendly sources (NWS, Open-Meteo, GOES CDN) are fetched
 // directly from the browser and never touch this server.
 
 import express from 'express';
@@ -176,13 +176,20 @@ app.get('/api/zoomearth', async (_req, res) => {
 // TT hotlink-protects its images, so we fetch server-side with a Referer and
 // pipe them inline. Everything is whitelisted (no open proxy).
 // ---------------------------------------------------------------------------
+// probeField: the image used to decide whether a run exists. RRFS publishes no
+// plain `mslp_pcpn` on TT (404 for every region), only `mslp_pcpn_frzn`, so it
+// cannot share GFS's probe.
+//
+// RRFS runs hourly, but only 00/06/12/18Z go out to f084 (verified 2026-12-03:
+// 12Z → 84 frames, 15Z → 18), so cadence 6 deliberately skips the short runs.
+// RRFS took the slot of a retired model TT no longer publishes (see CLAUDE.md).
 const MODEL_CFG = {
-  gfs: { cadenceH: 6, backoffH: 5, maxFrame: 49 },
-  nam: { cadenceH: 6, backoffH: 4, maxFrame: 29 },
-  ecmwf: { cadenceH: 12, backoffH: 8, maxFrame: 41 },
+  gfs: { cadenceH: 6, backoffH: 5, maxFrame: 49, probeField: 'mslp_pcpn' },
+  rrfs: { cadenceH: 6, backoffH: 4, maxFrame: 84, probeField: 'mslp_pcpn_frzn' },
+  ecmwf: { cadenceH: 12, backoffH: 8, maxFrame: 41, probeField: 'mslp_pcpn' },
 };
-const MODEL_FIELDS = new Set(['mslp_pcpn', 'apcpn', 'ref_frzn', 'mslp_wind']);
-const MODEL_REGIONS = new Set(['us', 'wus', 'namer']);
+const MODEL_FIELDS = new Set(['mslp_pcpn', 'mslp_pcpn_frzn', 'apcpn', 'ref_frzn', 'mslp_wind']);
+const MODEL_REGIONS = new Set(['us', 'wus']);
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const pad2 = (n) => String(n).padStart(2, '0');
 
@@ -207,9 +214,10 @@ const modelRunCache = new Map(); // model -> { ts, run }
 async function resolveModelRun(model) {
   const cached = modelRunCache.get(model);
   if (cached && Date.now() - cached.ts < 30 * 60 * 1000) return cached.run;
+  const probeField = (MODEL_CFG[model] || MODEL_CFG.gfs).probeField;
   for (const c of runCandidates(model)) {
     try {
-      const r = await fetch(ttUrl(model, c.stamp, 'mslp_pcpn', 'us', 1), {
+      const r = await fetch(ttUrl(model, c.stamp, probeField, 'us', 1), {
         headers: { 'User-Agent': UA, Referer: 'https://www.tropicaltidbits.com/' },
       });
       const ct = r.headers.get('content-type') || '';

@@ -27,23 +27,25 @@ fetched directly from the browser. All data sources are **keyless/public**.
 
 ## Architecture
 ```
-browser ──► NWS, Open-Meteo, RainViewer, GOES CDN, IEM tiles, Windy embeds   (CORS-OK / framable, direct)
+browser ──► NWS, Open-Meteo, GOES CDN, Windy embeds   (CORS-OK / framable, direct)
    └──► /api/* ──► Express proxy ──► SPC outlooks, NDOT 511, Zoom Earth, Tropical Tidbits
 ```
-- Direct browser APIs: `src/api/*.js` (nws, openMeteo, geocoding, rainviewer)
+- Direct browser APIs: `src/api/*.js` (nws, openMeteo, geocoding, soundingProfile)
 - Proxy + inline-image/embeds: `server/index.js`
 - Diagnostics math: `src/lib/diagnostics.js`
 - Rule-based analysis, 18-h hazard assessment, briefing: `src/lib/analysis.js`
 - Ensemble math: `src/lib/ensemble.js`
 - Per-location source selection (GOES sector, sounding station, SPC sector,
-  WSR-88D, Tahoe elevations, CA/NV road state): `src/lib/locations.js`
+  Tahoe lake level, CA/NV road state): `src/lib/locations.js`
+- Tahoe pass metadata (elevation, grid, chain control, SNOTEL): `src/lib/passes.js` —
+  the ONLY place pass elevations live, including the meteogram's snow-level lines.
 - Panels: `src/components/*.jsx`; orchestration/state/layout: `src/App.jsx`
 
 ## Proxy routes (server/index.js)
 - `/api/spc-outlook?img=day1cat|day2cat|day1fire|day2fire` — SPC outlooks
 - `/api/ndot` — NDOT 511 reverse proxy (strips X-Frame-Options, injects `<base>`)
 - `/api/zoomearth` — Zoom Earth reverse proxy (same XFO-strip + `<base>` trick; live satellite + tropical storm/hurricane tracking. View steered client-side via iframe URL hash `#view=lat,lon,zoomz`)
-- `/api/model`, `/api/model-info?model=gfs|nam|ecmwf` — Tropical Tidbits model maps (Referer + latest-run resolution; whitelisted)
+- `/api/model`, `/api/model-info?model=gfs|rrfs|ecmwf` — Tropical Tidbits model maps (Referer + latest-run resolution; whitelisted)
 
 ## Upstream gotchas (already handled — keep these in mind)
 - Open-Meteo GFS PWAT var is `total_column_integrated_water_vapour` (not `precipitable_water`).
@@ -57,11 +59,18 @@ browser ──► NWS, Open-Meteo, RainViewer, GOES CDN, IEM tiles, Windy embeds
   (`/api/spc-outlook`, SPC's `/products/outlook/` tree) is **live and used by `Hazards`** —
   it is unrelated to the removed mesoanalysis route.
 - GOES `wus` sector is 1000×1000; `psw`/`pnw` are 1200×1200.
-- High-res radar = IEM NEXRAD **N0Q** tile cache (keyless, CORS `*`).
+- **Radar = the Windy radar embed** (col-8 in Imagery). The Leaflet radar (IEM N0Q +
+  RainViewer over a CARTO basemap) was removed 2026-12-03: CARTO tiles now render an
+  "API KEY REQUIRED" watermark with HTTP 200 (so nothing errors), and RainViewer's free
+  tier caps zoom at 7. Do not re-add a CARTO basemap or a keyed tile source.
 - NDOT (nvroads.com) blocks framing (X-Frame-Options) → proxied; its live data layer may still be cross-origin-blocked (base map loads, incidents may not). Caltrans QuickMap embeds directly.
 - Zoom Earth (zoom.earth) blocks framing (X-Frame-Options: SAMEORIGIN) → proxied like NDOT (strip XFO, strip CSP `<meta>`, inject `<base>`). Heavy SPA: tiles/imagery should paint, but its cross-origin live storm data may be partially blocked → panel keeps an "Open full site ↗" fallback.
 - Windy (embed.windy.com/embed2.html) **allows framing** → embedded directly, no proxy. Three independent panels (`src/components/WindyMaps.jsx`: radar+lightning, wind, waves) sharing a `WindyEmbed` helper. Centered via `lat`/`lon`/`detailLat`/`detailLon`/`zoom`/`overlay` URL params built from the selected-city `location` state; `key={src}` remounts (re-centers) the iframe on city change. Keyless basic embed. Waves overlay only has data over oceans (blank for inland defaults like Tahoe).
-- **NOAA MAG is access-blocked (403)** to non-browser clients → model maps come from Tropical Tidbits (`mslp_pcpn`, `ref_frzn`, `mslp_wind`, `apcpn`; regions `us`/`wus`; NAM has no `wus`).
+- **NOAA MAG is access-blocked (403)** to non-browser clients → model maps come from Tropical Tidbits (`mslp_pcpn`, `ref_frzn`, `mslp_wind`, `apcpn`; regions `us`/`wus`).
+  **NAM is gone** from TT (no runs, dropped from its model menu) and from Open-Meteo
+  (`ncep_nam_conus` all-null since 2026-11-03); **RRFS** (`rrfs`) replaced it — 00/06/12/18Z
+  run to f084, and it has no plain `mslp_pcpn` (use `mslp_pcpn_frzn`). TT frame N is forecast
+  hour N × step (GFS 6, ECMWF 3, RRFS 1); frame 1 is the first forecast hour, not f000.
 
 ## Conventions / constraints
 - Keyless sources only. NWS needs a descriptive User-Agent (browser supplies one; proxy sets its own).

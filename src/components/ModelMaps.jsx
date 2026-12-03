@@ -4,11 +4,16 @@ import Panel from './Panel.jsx';
 // Model forecast maps — latest full model runs (precip, precip type, wind) from
 // Tropical Tidbits, routed through the local proxy (/api/model) which adds the
 // required Referer and resolves the latest available run. Frame slider steps the
-// forecast hour (3-hourly); play animates the run.
+// forecast hour; play animates the run.
+//
+// hourStep: TT frame N is forecast hour N × hourStep. Read off TT's own pages
+// (2026-12-03): GFS frame 3 = f018, frame 28 = f168; ECMWF frame 8 = f024;
+// RRFS frame 84 = f084. Frame 1 is the first forecast hour, NOT f000 — the
+// previous `(frame - 1) * 3` labelled GFS frame 3 as f006 when it is f018.
 const MODELS = [
-  { code: 'gfs', label: 'GFS' },
-  { code: 'nam', label: 'NAM' },
-  { code: 'ecmwf', label: 'ECMWF' },
+  { code: 'gfs', label: 'GFS', hourStep: 6 },
+  { code: 'rrfs', label: 'RRFS', hourStep: 1 },
+  { code: 'ecmwf', label: 'ECMWF', hourStep: 3 },
 ];
 const FIELDS = [
   { code: 'mslp_pcpn', label: 'Precip + MSLP' },
@@ -16,10 +21,16 @@ const FIELDS = [
   { code: 'mslp_wind', label: '10 m Wind' },
   { code: 'apcpn', label: 'Total precip' },
 ];
+// Where a model publishes a field under a different TT product name. RRFS has no
+// plain mslp_pcpn (404 in every region); its precip+MSLP map is mslp_pcpn_frzn.
+const FIELD_ALIASES = {
+  rrfs: { mslp_pcpn: 'mslp_pcpn_frzn' },
+};
+const WEST_CONUS = [{ code: 'wus', label: 'Western US' }, { code: 'us', label: 'CONUS' }];
 const REGIONS = {
-  gfs: [{ code: 'wus', label: 'Western US' }, { code: 'us', label: 'CONUS' }],
-  ecmwf: [{ code: 'wus', label: 'Western US' }, { code: 'us', label: 'CONUS' }],
-  nam: [{ code: 'us', label: 'CONUS' }, { code: 'namer', label: 'N. America' }],
+  gfs: WEST_CONUS,
+  rrfs: WEST_CONUS,
+  ecmwf: WEST_CONUS,
 };
 
 export default function ModelMaps({ location, refreshKey }) {
@@ -34,12 +45,20 @@ export default function ModelMaps({ location, refreshKey }) {
   const [infoErr, setInfoErr] = useState(false);
   const regionOpts = REGIONS[model];
   const maxFrame = info?.maxFrame || 41;
+  const hourStep = MODELS.find((m) => m.code === model).hourStep;
+  const fieldCode = FIELD_ALIASES[model]?.[field] || field;
 
   // Keep region valid for the selected model.
   useEffect(() => {
     if (!regionOpts.some((r) => r.code === region)) setRegion(regionOpts[0].code);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [model]);
+
+  // Drop the previous model's run on switch. Without this the old run stamp was
+  // requested against the new model until model-info answered, and a model that
+  // failed to resolve kept the previous model's "12Z 3 Dec run" in its header.
+  // Keyed on model only, so the 5-minute refresh does not flash the spinner.
+  useEffect(() => setInfo(null), [model]);
 
   // Resolve the latest run for the selected model.
   useEffect(() => {
@@ -68,10 +87,10 @@ export default function ModelMaps({ location, refreshKey }) {
     return () => clearInterval(timer.current);
   }, [playing, maxFrame]);
 
-  const fhr = (frame - 1) * 3;
+  const fhr = frame * hourStep;
   const run = info?.run;
   const src = run
-    ? `/api/model?model=${model}&field=${field}&region=${region}&frame=${frame}&run=${run}`
+    ? `/api/model?model=${model}&field=${fieldCode}&region=${region}&frame=${frame}&run=${run}`
     : null;
 
   return (
@@ -110,7 +129,8 @@ export default function ModelMaps({ location, refreshKey }) {
             <span className="frame-label">f{fhr.toString().padStart(3, '0')} · +{fhr} h</span>
           </div>
           <div className="obs-note">
-            {model.toUpperCase()} {info.label} run · Tropical Tidbits (proxied inline) · frame steps 3-hourly.
+            {model.toUpperCase()} {info.label} run · Tropical Tidbits (proxied inline) · frame steps{' '}
+            {hourStep === 1 ? 'hourly' : `${hourStep}-hourly`}.
           </div>
         </>
       )}

@@ -26,7 +26,6 @@ import Analysis from './components/Analysis.jsx';
 import Hazards from './components/Hazards.jsx';
 import Wind from './components/Wind.jsx';
 import Snow from './components/Snow.jsx';
-import RadarPanel from './components/RadarPanel.jsx';
 import Satellite from './components/Satellite.jsx';
 import ZoomEarth from './components/ZoomEarth.jsx';
 import { WindyRadar, WindyWind, WindyWaves } from './components/WindyMaps.jsx';
@@ -268,26 +267,27 @@ export default function App() {
           note="Live remote-sensing and model graphics. Heavy to load — collapse this to keep the top of the page fast."
           collapsible
         >
-          {/* One interactive radar, full width — it replaced a pair of half-width
-              panels (IEM without animation, RainViewer with it) that each mounted
-              their own Leaflet map. Source selection lives inside it. */}
-          <div className="col-12">
-            <RadarPanel location={location} refreshKey={tick} />
-          </div>
-          <div className="col-6">
-            <Satellite location={location} refreshKey={tick} />
-          </div>
-          <div className="col-6">
-            <ModelMaps location={location} refreshKey={tick} />
-          </div>
-          <div className="col-4">
+          {/* The primary radar is the Windy embed. The tiled-map radar it
+              replaced depended on a basemap that now requires an API key, which
+              this dashboard does not use (keyless sources only). `imagery-radar`
+              only raises the embed's height (index.css) so it reads as the lead
+              radar beside satellite; the embed itself is untouched. */}
+          <div className="col-8 imagery-radar">
             <WindyRadar location={location} />
           </div>
           <div className="col-4">
+            <Satellite location={location} refreshKey={tick} />
+          </div>
+          <div className="col-6">
             <WindyWind location={location} />
           </div>
-          <div className="col-4">
+          <div className="col-6">
             <WindyWaves location={location} />
+          </div>
+          {/* Full row, but the map renders at its native 1024 px (img-frame never
+              upscales), so this is not a blown-up image. */}
+          <div className="col-12">
+            <ModelMaps location={location} refreshKey={tick} />
           </div>
           {/* National-scale official graphic, so it closes the section: the
               imagery reads local radar -> regional satellite/model -> national
@@ -318,7 +318,7 @@ export default function App() {
       <footer className="footer">
         <div>
           <strong>Sources:</strong> NWS / api.weather.gov · Open-Meteo (GFS, Air Quality, Ensemble, Geocoding) ·
-          RainViewer · Iowa State Mesonet (NEXRAD N0Q) · NOAA/NESDIS/STAR GOES-18 · Zoom Earth (satellite &amp; storms) ·
+          NOAA/NESDIS/STAR GOES-18 · Zoom Earth (satellite &amp; storms) ·
           Windy.com (radar/wind/waves embeds) · Tropical Tidbits (model maps) · NOAA SPC (convective &amp; fire-weather
           outlooks) · Caltrans QuickMap · Nevada DOT 511.
         </div>

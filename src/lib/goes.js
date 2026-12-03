@@ -17,9 +17,9 @@
 //      200, not a 206). Paying that on every band switch is absurd.
 //   2. Compute the stamps from the scan cadence. Costs nothing, and the frame
 //      time is still OBSERVED rather than derived: the stamp is part of the URL
-//      we ask for, so if the image loads, that IS its valid time. Contrast with
-//      IEM in radar.js, whose frames are relative offsets with no published
-//      product time and are therefore marked `timeBasis: 'derived'`.
+//      we ask for, so if the image loads, that IS its valid time. (Imagery
+//      addressed by relative offsets with no published product time could only
+//      ever be marked `timeBasis: 'derived'`.)
 //
 // So: compute, and let 404s prune. The cadences below were read off the live
 // CDN listings rather than assumed, because they are NOT uniform — a single
