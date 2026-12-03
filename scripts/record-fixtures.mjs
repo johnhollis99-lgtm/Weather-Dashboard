@@ -59,6 +59,35 @@ for (const p of PLACES) {
     pt.properties.forecastGridData,
     'trimmed to properties.{updateTime, elevation, snowLevel}',
   );
+  // NWS day/night periods (7-day) and the first 72 hourly periods (meteogram's
+  // official temperature + PoP), trimmed to the fields the UI reads.
+  const pick = (o, keys) => Object.fromEntries(keys.map((k) => [k, o[k]]));
+  const base = ['number', 'startTime', 'endTime', 'isDaytime', 'temperature', 'temperatureUnit', 'shortForecast', 'probabilityOfPrecipitation'];
+  const fc = await get(pt.properties.forecast, NWS);
+  save(`${p.slug}-forecast.json`, { periods: fc.properties.periods.map((x) => pick(x, [...base, 'name', 'icon'])) }, pt.properties.forecast, 'periods trimmed');
+  const fh = await get(pt.properties.forecastHourly, NWS);
+  save(`${p.slug}-forecast-hourly.json`, { periods: fh.properties.periods.slice(0, 72).map((x) => pick(x, base)) }, pt.properties.forecastHourly, 'first 72 periods, trimmed');
+  // Active alerts — whatever is live at record time (often none). Trimmed to
+  // the fields src/lib/alerts.js reads.
+  const alertsUrl = `https://api.weather.gov/alerts/active?point=${p.lat.toFixed(4)},${p.lon.toFixed(4)}`;
+  const alerts = await get(alertsUrl, NWS);
+  save(
+    `${p.slug}-alerts.json`,
+    {
+      features: alerts.features.map((f) => {
+        const { event, severity, certainty, urgency, messageType, headline, description, instruction, onset, ends, expires, areaDesc, parameters } = f.properties;
+        return {
+          id: f.id,
+          properties: {
+            event, severity, certainty, urgency, messageType, headline, description, instruction, onset, ends, expires, areaDesc,
+            parameters: { NWSheadline: parameters?.NWSheadline, VTEC: parameters?.VTEC },
+          },
+        };
+      }),
+    },
+    alertsUrl,
+    'trimmed to the properties src/lib/alerts.js reads',
+  );
 }
 writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify(manifest, null, 2));
 console.log('fixtures in', dir);

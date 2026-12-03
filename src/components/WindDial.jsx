@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { displayParts, kmhToMs, windDir } from '../lib/units.js';
-import { GUST_HATCH_KT } from './ConditionStrip.jsx';
+import { displayParts, kmhToMs, compass8 } from '../lib/units.js';
+import { GUST_HATCH_MS } from '../lib/meteogram.js';
 
 // A compact compass dial for the observed wind.
 //
@@ -13,7 +13,7 @@ import { GUST_HATCH_KT } from './ConditionStrip.jsx';
 //   • Below CALM_MPH the needle is hidden and the dial reads CALM — a direction
 //     reported for a 1 mph drift is fake precision.
 //   • The gust marker only takes the amber threshold color once gusts exceed
-//     GUST_HATCH_KT — the SAME threshold the condition strip hatches at, so one
+//     GUST_HATCH_MS — the SAME threshold the meteogram's sky lane hatches at, so one
 //     number means one thing across the whole dashboard.
 //   • Needle motion eases briefly on refresh, and not at all under
 //     prefers-reduced-motion.
@@ -34,8 +34,7 @@ export default function WindDial({ speedKmh, dirDeg, gustKmh, system }) {
   // reads CALM: "calm, gusting 2 mph" is a contradiction, and a 2 mph gust is
   // measurement noise rather than weather.
   const hasGust = !calm && gustKmh != null && speedKmh != null && gustKmh > speedKmh;
-  const gustKt = hasGust ? gustKmh * 0.539957 : null;
-  const gusty = gustKt != null && gustKt >= GUST_HATCH_KT;
+  const gusty = hasGust && kmhToMs(gustKmh) >= GUST_HATCH_MS;
 
   const spd = displayParts('windSurface', kmhToMs(speedKmh), system);
   const gst = displayParts('windSurface', kmhToMs(gustKmh), system);
@@ -46,7 +45,7 @@ export default function WindDial({ speedKmh, dirDeg, gustKmh, system }) {
 
   const label = calm
     ? 'Wind calm'
-    : `Wind from ${windDir(dirDeg)} at ${spd.text}${hasGust ? `, gusting ${gst.text}` : ''}`;
+    : `Wind from ${compass8(dirDeg)} at ${spd.text}${hasGust ? `, gusting ${gst.text}` : ''}`;
 
   return (
     <div className="wind-dial-wrap">
@@ -131,7 +130,7 @@ export default function WindDial({ speedKmh, dirDeg, gustKmh, system }) {
       <div className="wind-dial-read">
         <div className="wd-line">
           <span className="wd-k">Wind</span>
-          <span className="wd-v">{calm ? 'Calm' : `${windDir(dirDeg)} ${spd.text}`}</span>
+          <span className="wd-v">{calm ? 'Calm' : `${compass8(dirDeg)} ${spd.text}`}</span>
         </div>
         {hasGust && (
           <div className="wd-line">

@@ -203,9 +203,9 @@ export const LEVEL_VARS = [
   'surface_pressure',
 ];
 
-// Ensembles for the 7-day agreement read. `ncep_gefs_seamless` is the existing
-// 31-member GEFS the Confidence panel already uses — that panel requests it by
-// its alias `gfs_seamless`, but Open-Meteo answers under the canonical id
+// Ensembles for the 7-day agreement read. `ncep_gefs_seamless` is the
+// 31-member GEFS (the retired Confidence panel requested it by its alias
+// `gfs_seamless`); Open-Meteo answers under the canonical id
 // (keys come back suffixed `_ncep_gefs_seamless`, verified 2026-12-03), so the
 // canonical id is used here to make request and response keys match. `ncep_aigefs025` is
 // NOAA's AI GEFS (31 members, hourly, verified 2026-12-03). HGEFS is NOT

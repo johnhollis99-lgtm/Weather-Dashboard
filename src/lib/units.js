@@ -39,6 +39,16 @@ export function windDir(deg) {
   return DIRS[Math.round(deg / 22.5) % 16];
 }
 
+// 8-point compass for the direction wind comes FROM (meteorological convention).
+// Each sector is 45° wide and centred on its point: N covers [337.5°, 22.5°),
+// NE [22.5°, 67.5°), … so 22.4° → N, 22.6° → NE, 337.6° → N. Null → "—".
+const DIRS8 = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+export function compass8(deg) {
+  if (deg == null || !Number.isFinite(deg)) return '—';
+  const d = ((deg % 360) + 360) % 360;
+  return DIRS8[Math.round(d / 45) % 8];
+}
+
 // Format the hour from a naked location-local ISO string ("2026-06-19T14:00")
 // without any timezone shifting. -> "2 PM"
 export function wallHour(s) {
@@ -115,14 +125,15 @@ const REGISTRY = {
     imperial: { to: mmToIn, digits: 2, suffix: 'in' },
     metric: { to: id, digits: 1, suffix: 'mm' },
   },
-  // Sounding shear (and other upper-air winds quoted in knots by convention):
-  // internal m/s. Imperial → kt (whole); metric → m/s (1 dp).
+  // Wind of every kind — surface, gust, transport, 500 mb, sounding shear:
+  // internal m/s. Imperial → mph (whole); metric → m/s (1 dp). mph is the one
+  // imperial wind unit app-wide (2026-12-03): knots are no longer displayed
+  // anywhere, including the sounding's shear. `windSurface` is kept as an
+  // alias so older call sites read the same.
   wind: {
-    imperial: { to: msToKt, digits: 0, suffix: 'kt' },
+    imperial: { to: msToMph, digits: 0, suffix: 'mph' },
     metric: { to: id, digits: 1, suffix: 'm/s' },
   },
-  // Surface / transport wind: internal m/s. Imperial → mph (whole) to match the
-  // rest of the surface UI; metric → m/s (1 dp). Knots stay reserved for shear.
   windSurface: {
     imperial: { to: msToMph, digits: 0, suffix: 'mph' },
     metric: { to: id, digits: 1, suffix: 'm/s' },
@@ -145,6 +156,20 @@ const REGISTRY = {
   visibility: {
     imperial: { to: mToMiles, digits: 1, suffix: 'mi' },
     metric: { to: mToKm, digits: 1, suffix: 'km' },
+  },
+  // Precipitation RATE: internal mm/h. Imperial → in/hr (2 dp); metric mm/h (1 dp).
+  precipRate: {
+    imperial: { to: mmToIn, digits: 2, suffix: 'in/hr' },
+    metric: { to: id, digits: 1, suffix: 'mm/h' },
+  },
+  // Precipitation / snow AMOUNT: internal mm of liquid (snow: cm depth → use snowDepth).
+  precipAmount: {
+    imperial: { to: mmToIn, digits: 2, suffix: 'in' },
+    metric: { to: id, digits: 1, suffix: 'mm' },
+  },
+  snowDepth: {
+    imperial: { to: cmToIn, digits: 1, suffix: 'in' },
+    metric: { to: id, digits: 1, suffix: 'cm' },
   },
   // CAPE / CIN: J/kg to nearest 10, identical in both systems.
   cape: {
@@ -178,6 +203,21 @@ export function displayParts(quantityKey, siValue, system = DEFAULT_SYSTEM) {
   const num = formatNumber(rule.to(siValue), rule);
   const unit = rule.suffix || '';
   return { num, unit, text: unit ? `${num} ${unit}` : num };
+}
+
+// The converted NUMBER (no rounding, no label) — for chart axes and scales that
+// must follow the toggle without going through a string.
+export function toDisplay(quantityKey, siValue, system = DEFAULT_SYSTEM) {
+  const quantity = REGISTRY[quantityKey];
+  if (!quantity) throw new Error(`Unknown quantity key: ${quantityKey}`);
+  if (siValue == null || Number.isNaN(siValue)) return null;
+  return (quantity[system] || quantity[DEFAULT_SYSTEM]).to(siValue);
+}
+
+// The unit label alone (e.g. "mph", "°F") for an axis title.
+export function unitSuffix(quantityKey, system = DEFAULT_SYSTEM) {
+  const quantity = REGISTRY[quantityKey];
+  return (quantity[system] || quantity[DEFAULT_SYSTEM]).suffix;
 }
 
 // Format an SI value to a single display string, e.g.

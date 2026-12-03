@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   DORMANT_MARGIN_FT,
-  MEASURABLE_MM,
   SNOW_LEVEL_OFFSET_FT,
   compareSnowLevels,
   derivedSnowLevels,
@@ -195,46 +194,56 @@ describe('firstBelow / passCrossings — echo-crossing helper', () => {
   });
 });
 
-describe('dormantCheck', () => {
+describe('dormantCheck — snow level only, over the meteogram window', () => {
   const locFt = 6000;
-  const hoursOf = (mm) => Array.from({ length: 48 }, (_, i) => ({ t: NOW + i * H, precip: mm / 48 }));
-  const suite = (mm, mm2 = 0) => [
-    { model: 'RRFS', hours: hoursOf(mm) },
-    { model: 'NBM', hours: hoursOf(mm2) },
-  ];
   const levels = (ft) => [{ t: NOW, endT: NOW + 48 * H, ft }];
 
-  it('is dormant when the snow level stays > elevation + 3,000 ft and no model is wet', () => {
-    const r = dormantCheck({ snowLevels: levels(locFt + DORMANT_MARGIN_FT + 100), suiteModels: suite(0), locationFt: locFt, now: NOW });
+  it('is dormant when the minimum snow level stays > elevation + 3,000 ft', () => {
+    const r = dormantCheck({ snowLevels: levels(locFt + DORMANT_MARGIN_FT + 100), locationFt: locFt, t0: NOW });
     expect(r.dormant).toBe(true);
-    expect(r.summary).toMatch(/no model shows measurable precipitation/);
+    expect(r.summary).toMatch(/Quiet/);
   });
 
   it('uses a strict margin: exactly +3,000 ft is not dormant, and says by how much', () => {
-    const r = dormantCheck({ snowLevels: levels(locFt + DORMANT_MARGIN_FT), suiteModels: suite(0), locationFt: locFt, now: NOW });
+    const r = dormantCheck({ snowLevels: levels(locFt + DORMANT_MARGIN_FT), locationFt: locFt, t0: NOW });
     expect(r.dormant).toBe(false);
     expect(r.summary).toMatch(/only 3,000 ft above this location/);
   });
 
   it('says "below this location" when the snow level drops under it', () => {
-    const r = dormantCheck({ snowLevels: levels(locFt - 2900), suiteModels: suite(0), locationFt: locFt, now: NOW });
+    const r = dormantCheck({ snowLevels: levels(locFt - 2900), locationFt: locFt, t0: NOW });
     expect(r.summary).toMatch(/falls to 3,100 ft, below this location \(6,000 ft\)/);
   });
 
-  it('wakes on ANY model reaching 0.01 in, and names it', () => {
-    const r = dormantCheck({ snowLevels: levels(12000), suiteModels: suite(0, MEASURABLE_MM), locationFt: locFt, now: NOW });
+  it('takes the MINIMUM: one low hour wakes the lane', () => {
+    const s = [
+      { t: NOW, ft: 12000 },
+      { t: NOW + 10 * H, ft: locFt + 2000 },
+      { t: NOW + 20 * H, ft: 12000 },
+    ];
+    const r = dormantCheck({ snowLevels: s, locationFt: locFt, t0: NOW });
     expect(r.dormant).toBe(false);
-    expect(r.summary).toMatch(/NBM/);
-    expect(dormantCheck({ snowLevels: levels(12000), suiteModels: suite(MEASURABLE_MM * 0.9), locationFt: locFt, now: NOW }).dormant).toBe(true);
+    expect(r.minT).toBe(NOW + 10 * H);
   });
 
-  it('ignores data outside the 48 h window', () => {
-    const late = [{ model: 'GFS', hours: [{ t: NOW + 60 * H, precip: 20 }] }];
-    expect(dormantCheck({ snowLevels: levels(12000), suiteModels: late, locationFt: locFt, now: NOW }).summary).toMatch(/Cannot assess/);
+  it('precipitation is irrelevant — a wet storm with a high snow level is still dormant', () => {
+    // No precip input exists any more; a coastal rain event (snow level 7,500 ft
+    // over a 50 ft beach) is dormant.
+    const r = dormantCheck({ snowLevels: levels(7500), locationFt: 50, t0: NOW });
+    expect(r.dormant).toBe(true);
+  });
+
+  it('evaluates only the given window (a clicked day)', () => {
+    const s = [
+      { t: NOW + 2 * H, ft: locFt + 500 }, // inside the default 48 h window
+      { t: NOW + 72 * H, ft: 14000 },
+    ];
+    expect(dormantCheck({ snowLevels: s, locationFt: locFt, t0: NOW }).dormant).toBe(false);
+    expect(dormantCheck({ snowLevels: s, locationFt: locFt, t0: NOW + 60 * H, t1: NOW + 84 * H }).dormant).toBe(true);
   });
 
   it('refuses to call it dormant without snow-level data', () => {
-    const r = dormantCheck({ snowLevels: [], suiteModels: suite(0), locationFt: locFt, now: NOW });
+    const r = dormantCheck({ snowLevels: [], locationFt: locFt, t0: NOW });
     expect(r.dormant).toBe(false);
     expect(r.summary).toMatch(/Cannot assess/);
   });

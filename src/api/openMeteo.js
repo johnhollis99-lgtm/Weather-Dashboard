@@ -53,12 +53,3 @@ export async function getAirQuality(lat, lon) {
     `&hourly=us_aqi,pm2_5,pm10,ozone&forecast_days=2&timezone=auto`;
   return getJSON(url);
 }
-
-// Ensemble (gfs_seamless) — many members of temperature + precip. We use the
-// daily precip member spread as a forecast-confidence indicator.
-export async function getEnsemble(lat, lon) {
-  const url =
-    `https://ensemble-api.open-meteo.com/v1/ensemble?latitude=${lat}&longitude=${lon}` +
-    `&hourly=temperature_2m,precipitation&models=gfs_seamless&forecast_days=4&timezone=auto`;
-  return getJSON(url);
-}

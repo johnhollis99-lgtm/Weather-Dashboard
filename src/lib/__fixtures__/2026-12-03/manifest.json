@@ -36,6 +36,26 @@
     "oceanside-nws-grid.json": {
       "url": "https://api.weather.gov/gridpoints/SGX/52,36",
       "note": "trimmed to properties.{updateTime, elevation, snowLevel}"
+    },
+    "south-lake-tahoe-alerts.json": {
+      "url": "https://api.weather.gov/alerts/active?point=38.9399,-119.9772",
+      "note": "recorded 2026-12-03T22:4xZ, ~30 min after the other files, by hand (record-fixtures.mjs now records alerts); trimmed to the properties src/lib/alerts.js reads"
+    },
+    "south-lake-tahoe-forecast.json": {
+      "url": "https://api.weather.gov/gridpoints/…/forecast",
+      "note": "recorded 2026-12-03 ~22:50Z by hand, ~40 min after the suite files (record-fixtures.mjs now records these); trimmed"
+    },
+    "south-lake-tahoe-forecast-hourly.json": {
+      "url": "https://api.weather.gov/gridpoints/…/forecast/hourly",
+      "note": "recorded 2026-12-03 ~22:50Z by hand, ~40 min after the suite files (record-fixtures.mjs now records these); trimmed"
+    },
+    "oceanside-forecast.json": {
+      "url": "https://api.weather.gov/gridpoints/…/forecast",
+      "note": "recorded 2026-12-03 ~22:50Z by hand, ~40 min after the suite files (record-fixtures.mjs now records these); trimmed"
+    },
+    "oceanside-forecast-hourly.json": {
+      "url": "https://api.weather.gov/gridpoints/…/forecast/hourly",
+      "note": "recorded 2026-12-03 ~22:50Z by hand, ~40 min after the suite files (record-fixtures.mjs now records these); trimmed"
     }
   }
 }

@@ -189,19 +189,6 @@ body.wx-standalone #root { min-height: 100vh; }
 .wx-dash .cc-row .k { color: var(--text-dim); }
 .wx-dash .obs-note { color: var(--text-faint); font-size: 11px; margin-top: 10px; }
 
-/* ---- Hourly strip ---- */
-.wx-dash .hourly { display: flex; gap: 2px; overflow-x: auto; padding-bottom: 6px; }
-.wx-dash .hour {
-  min-width: 54px; text-align: center;
-  background: var(--bg-panel-2);
-  border: 1px solid var(--border);
-  border-radius: 6px; padding: 8px 4px;
-}
-.wx-dash .hour .h-time { font-size: 11px; color: var(--text-dim); }
-.wx-dash .hour .h-temp { font-size: 16px; font-weight: 600; margin: 4px 0; }
-.wx-dash .hour .h-pop { font-size: 11px; color: var(--accent); }
-.wx-dash .hour .h-bar { height: 3px; background: var(--accent); border-radius: 2px; margin-top: 4px; }
-
 /* ---- Diagnostics ---- */
 .wx-dash .diag-section-title { font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-faint); margin: 12px 0 6px; }
 .wx-dash .diag-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
@@ -399,36 +386,6 @@ body.wx-standalone #root { min-height: 100vh; }
 .wx-dash .spark { display: flex; align-items: flex-end; gap: 2px; height: 40px; margin-top: 10px; }
 .wx-dash .spark div { flex: 1; background: var(--accent); border-radius: 1px; min-height: 2px; }
 
-/* ---- Confidence ---- */
-.wx-dash .conf-day { margin-bottom: 12px; }
-.wx-dash .conf-head { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; }
-.wx-dash .conf-bar-track { position: relative; height: 16px; background: var(--bg-panel-2); border: 1px solid var(--border); border-radius: 8px; }
-.wx-dash .conf-bar-range { position: absolute; height: 100%; background: linear-gradient(90deg, var(--info), var(--watch)); border-radius: 8px; opacity: 0.5; }
-.wx-dash .conf-bar-mean { position: absolute; width: 2px; height: 100%; background: var(--text); }
-.wx-dash .conf-tag { font-size: 11px; padding: 1px 6px; border-radius: 4px; }
-.wx-dash .conf-tag.high { background: var(--good-bg); color: var(--good); }
-.wx-dash .conf-tag.med { background: var(--watch-bg); color: var(--watch); }
-.wx-dash .conf-tag.low { background: var(--warn-bg); color: var(--warn); }
-
-/* ---- Extended forecast ---- */
-.wx-dash .ext-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
-.wx-dash .ext-card { background: var(--bg-panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px; }
-.wx-dash .ext-card img { width: 48px; height: 48px; border-radius: 6px; float: right; }
-.wx-dash .ext-name { font-weight: 600; font-size: 13px; }
-.wx-dash .ext-temp { font-size: 20px; font-weight: 700; margin: 4px 0; }
-.wx-dash .ext-short { font-size: 12px; color: var(--text-dim); clear: both; }
-
-/* ---- Summary / briefing ---- */
-.wx-dash .summary-panel { border-color: var(--accent); }
-.wx-dash .summary-panel .panel-head { background: linear-gradient(90deg, #102530, var(--bg-panel-2)); }
-.wx-dash .briefing { font-size: 14px; line-height: 1.6; }
-.wx-dash .brief-setup { margin: 0 0 12px; font-size: 15px; }
-.wx-dash .brief-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-bottom: 12px; }
-.wx-dash .brief-block { background: var(--bg-panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
-.wx-dash .brief-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-faint); margin-bottom: 4px; }
-.wx-dash .brief-text { font-size: 13px; }
-.wx-dash .brief-watch { margin: 0; padding: 10px 12px; background: var(--watch-bg); border-left: 3px solid var(--watch); border-radius: 6px; font-size: 13px; }
-
 /* ---- Derived assessment banner ---- */
 .wx-dash .derived-banner { background: #1d1830; border: 1px solid #3a2f5a; border-left: 3px solid #a06cd5; border-radius: 6px; padding: 8px 12px; font-size: 12px; color: #c9b8e6; margin-bottom: 10px; }
 
@@ -482,7 +439,7 @@ body.wx-standalone #root { min-height: 100vh; }
   --skt-dryad: rgba(239, 150, 90, 0.13);
   --skt-moistad: rgba(70, 192, 138, 0.18);
   --skt-mixr: rgba(127, 208, 255, 0.16);
-  --skt-barb: var(--text-dim);
+  --skt-wind: var(--text-dim);
   --skt-shearhi: rgba(79, 195, 247, 0.10);
   --skt-lcl: #46c08a;
   --skt-lfc: #f0b429;
@@ -508,7 +465,7 @@ body.wx-standalone #root { min-height: 100vh; }
   --skt-dryad: rgba(200, 90, 40, 0.14);
   --skt-moistad: rgba(20, 138, 90, 0.16);
   --skt-mixr: rgba(40, 120, 200, 0.16);
-  --skt-barb: #4a5a66;
+  --skt-wind: #4a5a66;
   --skt-shearhi: rgba(40, 120, 200, 0.10);
   --skt-lcl: #138a5a;
   --skt-lfc: #c77f00;
@@ -936,10 +893,8 @@ body.wx-standalone { background: #12161d; color: #e9eff5; }
 .wx-dash .m-value,
 .wx-dash .cc-temp,
 .wx-dash .cc-row .v,
-.wx-dash .h-temp,
 .wx-dash .aqi-dot,
-.wx-dash .frame-label,
-.wx-dash .cstrip-ticks {
+.wx-dash .frame-label {
   font-family: var(--font-data);
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
@@ -1038,57 +993,8 @@ body.wx-standalone { background: #12161d; color: #e9eff5; }
    than a stray rule across the panel. */
 .wx-dash .cc-headline .spark-line { max-width: 220px; margin-top: 2px; }
 
-/* ==========================================================================
-   SIGNATURE — the condition strip.
-   The next 18 hours as one continuous color-encoded band: reflectivity ramp
-   for precipitation over a temperature tint, hatched where gusts run high.
-   ========================================================================== */
-.wx-dash .cstrip { margin: var(--sp-2) var(--sp-4) 0; }
-.wx-dash .cstrip-track {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  height: 34px;
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  overflow: hidden;
-  background: var(--surface-1);
-}
-.wx-dash .cstrip-cell { position: relative; }
-.wx-dash .cstrip-cell + .cstrip-cell { border-left: 1px solid rgba(0, 0, 0, 0.25); }
-/* Temperature is a TINT, never a flood — it must not drown the precipitation
-   channel painted over it. */
-/* The tint has to be strong enough that the day's temperature curve actually
-   reads across the band — at 0.30 over this ground it washed out to a flat
-   bar. Precipitation still dominates wherever it exists (0.92 over the top). */
-.wx-dash .cstrip-temp { position: absolute; inset: 0; opacity: 0.62; }
-.wx-dash .cstrip-precip { position: absolute; inset: 0; opacity: 0.92; }
+
 /* Wind: hatching, the third channel, readable over any fill beneath it. */
-.wx-dash .cstrip-cell.is-windy::after {
-  content: "";
-  position: absolute; inset: 0;
-  background: repeating-linear-gradient(
-    45deg,
-    rgba(233, 239, 245, 0.55) 0 1px,
-    transparent 1px 4px
-  );
-}
-.wx-dash .cstrip-now {
-  position: absolute; left: 0; top: 0; bottom: 0;
-  width: 2px;
-  background: var(--ink-0);
-  box-shadow: 0 0 4px rgba(0, 0, 0, 0.8);
-}
-.wx-dash .cstrip-ticks {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  margin-top: 3px;
-  font-size: 9px;
-  color: var(--ink-2);
-}
-.wx-dash .cstrip-tick { text-align: left; padding-left: 1px; white-space: nowrap; }
-.wx-dash .cstrip-empty .cstrip-track { opacity: 0.4; }
 
 /* ==========================================================================
    Station model — meteorology's own glyph, five variables in one mark.
@@ -1097,7 +1003,7 @@ body.wx-standalone { background: #12161d; color: #e9eff5; }
 .wx-dash .sm-disc { fill: none; stroke: var(--ink-1); stroke-width: 1.5; }
 .wx-dash .sm-fill { fill: var(--ink-0); }
 .wx-dash .sm-divider { stroke: var(--ink-1); stroke-width: 1.2; }
-.wx-dash .sm-barb { stroke: var(--ink-0); stroke-width: 1.5; stroke-linecap: round; }
+.wx-dash .sm-wunit { fill: var(--ink-2); font-family: var(--font-data); font-size: 10px; }
 .wx-dash .sm-calm { fill: none; stroke: var(--ink-2); stroke-width: 1.2; }
 .wx-dash .sm-temp,
 .wx-dash .sm-dew {
@@ -1136,13 +1042,6 @@ body.wx-standalone { background: #12161d; color: #e9eff5; }
 }
 
 /* ---- "The Read" is the signed analysis: give it the most prominent surface. */
-.wx-dash .summary-panel { background: var(--surface-2); }
-.wx-dash .summary-panel .brief-setup {
-  font-size: 15px;
-  line-height: 1.65;
-  max-width: 68ch; /* comfortable measure for actual reading */
-  color: var(--ink-0);
-}
 
 /* ---- Quality floor ------------------------------------------------------- */
 .wx-dash :focus-visible {
@@ -1161,7 +1060,7 @@ body.wx-standalone { background: #12161d; color: #e9eff5; }
 
 @media (max-width: 700px) {
   .wx-dash { --fs-headline: 38px; }
-  .wx-dash .cstrip { margin-left: var(--sp-3); margin-right: var(--sp-3); }
+
   .wx-dash .station-model { width: 84px; height: 72px; }
 }
 
@@ -1224,7 +1123,6 @@ body.wx-standalone { background: #12161d; color: #e9eff5; }
   border-color: var(--edge);
   box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
 }
-.wx-dash .cstrip-track { border-color: var(--edge); }
 
 /* ---- Column balance ------------------------------------------------------
    Grid items stretched to the tallest in their row, so a short panel beside a
@@ -1278,7 +1176,7 @@ body.wx-standalone { background: #12161d; color: #e9eff5; }
 .wx-dash .wind-dial.is-static .wd-needle-group { transition: none; }
 .wx-dash .wd-gust { stroke: var(--ink-1); stroke-width: 2.5; stroke-linecap: round; }
 /* The gust marker only takes the threshold color past the SAME gust threshold
-   the condition strip hatches at — one number, one meaning. */
+   the meteogram sky lane hatches at (GUST_HATCH_MS) — one number, one meaning. */
 .wx-dash .wd-gust.is-strong { stroke: var(--tier-moderate); stroke-width: 3; }
 .wx-dash .wd-speed {
   font-family: var(--font-data);
@@ -1331,3 +1229,193 @@ body.wx-standalone { background: #12161d; color: #e9eff5; }
 .wx-dash .search-results .search-status:hover { background: none; color: var(--text-dim); }
 .wx-dash .search-results .search-error,
 .wx-dash .search-results .search-error:hover { color: var(--warn); background: var(--warn-bg); }
+
+/* ==========================================================================
+   v2 — The Read, Meteogram, 7-Day, run chips, alert tiers.
+   Chart internals are built to the final "styled + chart polish" spec; page
+   chrome around them is restyled in Prompt 5.
+   ========================================================================== */
+.wx-dash .sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* ---- Run chips (header) ---- */
+.wx-dash .run-chips { position: relative; display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.wx-dash .run-chip,
+.wx-dash .mg-chip,
+.wx-dash .sd-chip {
+  font-family: var(--font-data);
+  font-size: 11px;
+  line-height: 1;
+  padding: 4px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2, var(--bg-panel-2));
+  color: var(--ink-1);
+  white-space: nowrap;
+}
+.wx-dash .run-fresh { color: #7CF0B5; border-color: #2c6b4d; }
+.wx-dash .run-stale { color: var(--tier-moderate); border-color: #6b5326; }
+.wx-dash .run-missing { color: var(--ink-2); border-style: dashed; }
+
+/* ---- Alert tiers (banner) ---- */
+.wx-dash .alert-item { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.wx-dash .alert-item > .alert-desc,
+.wx-dash .alert-item > .alert-qual,
+.wx-dash .alert-item > .alert-note,
+.wx-dash .alert-item > .alert-area { flex-basis: 100%; }
+.wx-dash .alert-tier {
+  font-family: var(--font-data); font-size: 10px; font-weight: 600; text-transform: uppercase;
+  letter-spacing: 0.08em; padding: 2px 6px; border-radius: 3px; border: 1px solid currentColor;
+}
+.wx-dash .alert-sev { margin-left: 0; }
+.wx-dash .tier-warning .alert-tier,
+.wx-dash .tier-unknown .alert-tier { color: var(--tier-high); }
+.wx-dash .tier-watch .alert-tier { color: var(--tier-extreme); }
+.wx-dash .tier-advisory .alert-tier { color: var(--tier-moderate); }
+.wx-dash .tier-statement .alert-tier { color: var(--accent); }
+.wx-dash .tier-advisory .alert-event { color: var(--tier-moderate); }
+.wx-dash .tier-statement .alert-event { color: var(--accent); }
+.wx-dash .alert-qual { font-size: 12px; color: var(--ink-0); }
+.wx-dash .alert-qual q { font-style: normal; }
+.wx-dash .alert-qual.is-ambiguous { border-left: 2px solid var(--tier-moderate); padding-left: 8px; }
+.wx-dash .alert-note,
+.wx-dash .alert-area { font-size: 11px; color: var(--ink-2); }
+
+/* ---- The Read ---- */
+.wx-dash .read-headline {
+  margin: 0 0 var(--sp-3);
+  font-size: var(--fs-read);
+  line-height: 1.3;
+  font-weight: 500;
+  color: var(--ink-0);
+  text-wrap: pretty;
+}
+.wx-dash .read-headline em { font-style: normal; color: var(--accent); font-weight: 600; }
+.wx-dash .read-bullets { margin: 0 0 var(--sp-3); padding-left: 1.1em; font-size: 14px; line-height: 1.55; color: var(--ink-1); }
+.wx-dash .read-bullets li + li { margin-top: 4px; }
+.wx-dash .read-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.wx-dash .read-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; padding: 4px 9px 4px 4px; border-radius: 4px;
+  border: 1px solid var(--border); background: var(--surface-2, var(--bg-panel-2)); color: var(--ink-0);
+}
+.wx-dash .chip-src {
+  font-family: var(--font-data); font-size: 9px; font-weight: 600; letter-spacing: 0.08em;
+  text-transform: uppercase; padding: 2px 5px; border-radius: 2px;
+}
+.wx-dash .chip-official .chip-src { background: var(--ink-0); color: var(--surface-0, #12161d); }
+.wx-dash .chip-official.tier-warning,
+.wx-dash .chip-official.tier-unknown { border-color: var(--tier-high); }
+.wx-dash .chip-official.tier-watch { border-color: var(--tier-extreme); }
+.wx-dash .chip-official.tier-advisory { border-color: var(--tier-moderate); }
+/* Derived = hatched, the same texture as every derived panel's left rule. */
+.wx-dash .chip-derived {
+  border-style: dashed;
+  background-image: repeating-linear-gradient(45deg, rgba(229, 169, 60, 0.10) 0 2px, transparent 2px 6px);
+}
+.wx-dash .chip-derived .chip-src { color: var(--tier-moderate); border: 1px solid currentColor; }
+.wx-dash .read-reasoning { margin-top: var(--sp-4); border-top: 1px solid var(--border); padding-top: var(--sp-2); }
+.wx-dash .read-reasoning summary { cursor: pointer; color: var(--ink-1); font-size: 12px; }
+.wx-dash .read-reasoning[open] summary { margin-bottom: var(--sp-2); }
+.wx-dash .read-skeleton { min-height: 150px; }
+
+/* ---- Meteogram ---- */
+.wx-dash .mg-head { flex-wrap: wrap; }
+.wx-dash .mg-chip-window { color: var(--ink-0); }
+.wx-dash .agree-high { color: #7CF0B5; border-color: #2c6b4d; }
+.wx-dash .agree-med { color: #E8D23A; border-color: #6b6226; }
+.wx-dash .agree-low { color: #FF8A8A; border-color: #6b2c2c; }
+.wx-dash .mg-back {
+  margin-left: auto; font-size: 12px; padding: 4px 10px; border-radius: 4px;
+  border: 1px solid var(--accent); background: transparent; color: var(--accent); cursor: pointer;
+}
+.wx-dash .mg-models { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: var(--sp-2); }
+.wx-dash .mg-model {
+  font-family: var(--font-data); font-size: 11px; padding: 3px 9px 3px 7px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--mc); background: transparent; color: var(--ink-2);
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.wx-dash .mg-model::before { content: ""; width: 12px; height: 3px; border-radius: 2px; background: var(--mc); opacity: 0.35; }
+.wx-dash .mg-model[aria-pressed="true"] { color: var(--ink-0); background: color-mix(in srgb, var(--mc) 14%, transparent); }
+.wx-dash .mg-model[aria-pressed="true"]::before { opacity: 1; }
+.wx-dash .mg-model:focus-visible,
+.wx-dash .sd-day:focus-visible,
+.wx-dash .mg-back:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wx-dash .mg-wrap { position: relative; width: 100%; touch-action: pan-y; }
+.wx-dash .mg-wrap > .state { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.wx-dash .mg-svg { display: block; width: 100%; height: auto; overflow: visible; user-select: none; }
+.wx-dash .mg-caption { margin: var(--sp-2) 0 0; font-size: 11px; line-height: 1.5; color: var(--ink-2); }
+.wx-dash .mg-tip {
+  position: absolute; top: 40px; z-index: 5; width: 232px; pointer-events: none;
+  background: rgba(14, 20, 28, 0.96); border: 1px solid var(--border); border-radius: 6px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5); padding: 8px 10px;
+  font-family: var(--font-data); font-size: 11px; color: var(--ink-0);
+}
+.wx-dash .mg-tip-time { font-weight: 600; margin-bottom: 4px; }
+.wx-dash .mg-tip-time span { color: var(--ink-2); font-weight: 400; }
+.wx-dash .mg-tip-wind { color: #C9D6E3; margin-bottom: 4px; }
+.wx-dash .mg-tip table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.wx-dash .mg-tip th, .wx-dash .mg-tip td { padding: 1px 3px; text-align: right; font-weight: 400; }
+.wx-dash .mg-tip thead th { color: var(--ink-2); font-size: 10px; }
+.wx-dash .mg-tip tbody th { text-align: left; font-weight: 600; }
+.wx-dash .mg-tip-foot { margin-top: 4px; color: var(--ink-1); }
+
+/* ---- 7-Day ---- */
+.wx-dash .seven-day .panel-head { flex-wrap: wrap; }
+.wx-dash .sd-chip.is-amber { color: var(--tier-moderate); border-color: var(--tier-moderate); }
+.wx-dash .sd-list { display: flex; flex-direction: column; gap: 4px; }
+.wx-dash .sd-axis,
+.wx-dash .sd-day {
+  display: grid;
+  grid-template-columns: 58px 40px 66px minmax(0, 1fr) 84px;
+  align-items: center;
+  gap: 10px;
+}
+.wx-dash .sd-axis { font-family: var(--font-data); font-size: 9px; color: var(--ink-2); padding: 0 10px; }
+.wx-dash .sd-axis-blocks,
+.wx-dash .sd-blocks { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; }
+.wx-dash .sd-day {
+  width: 100%; text-align: left; padding: 8px 10px; border-radius: 6px; cursor: pointer;
+  border: 1px solid var(--border); background: var(--surface-2, var(--bg-panel-2)); color: var(--ink-0);
+  font: inherit;
+}
+.wx-dash .sd-day:hover { border-color: var(--ink-2); }
+.wx-dash .sd-day[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.wx-dash .sd-name { display: flex; flex-direction: column; line-height: 1.2; }
+.wx-dash .sd-name small { color: var(--ink-2); font-family: var(--font-data); font-size: 10px; }
+.wx-dash .sd-icon img { display: block; border-radius: 4px; }
+.wx-dash .sd-noicon { color: var(--ink-2); }
+.wx-dash .sd-temps { font-family: var(--font-data); font-variant-numeric: tabular-nums; display: flex; gap: 8px; }
+.wx-dash .sd-hi { font-size: 16px; font-weight: 600; color: #FFC870; }
+.wx-dash .sd-lo { font-size: 14px; color: #9BDDFF; }
+.wx-dash .sd-main { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.wx-dash .sd-block { height: 12px; border-radius: 2px; background: rgba(255, 255, 255, 0.05); }
+.wx-dash .sd-block.is-missing { background: repeating-linear-gradient(45deg, rgba(255,255,255,.08) 0 2px, transparent 2px 5px); }
+.wx-dash .sd-sentence { font-size: 12px; color: var(--ink-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wx-dash .sd-src { color: var(--ink-2); font-family: var(--font-data); font-size: 10px; }
+.wx-dash .sd-agree { display: flex; flex-direction: column; gap: 4px; }
+.wx-dash .sd-agree-bar { height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.wx-dash .sd-agree-bar > span { display: block; height: 100%; border-radius: 3px; }
+.wx-dash .sd-agree-word { font-size: 10px; color: var(--ink-2); font-family: var(--font-data); }
+.wx-dash .sd-skeleton { min-height: 420px; }
+
+@media (max-width: 700px) {
+  .wx-dash .sd-axis { display: none; }
+  .wx-dash .sd-day { grid-template-columns: 46px 32px 58px minmax(0, 1fr); grid-template-areas: "n i t a" "m m m m"; row-gap: 6px; }
+  .wx-dash .sd-name { grid-area: n; }
+  .wx-dash .sd-icon { grid-area: i; }
+  .wx-dash .sd-icon img { width: 30px; height: 30px; }
+  .wx-dash .sd-temps { grid-area: t; }
+  .wx-dash .sd-agree { grid-area: a; }
+  .wx-dash .sd-main { grid-area: m; }
+  .wx-dash .sd-sentence { white-space: normal; }
+  .wx-dash .read-headline { font-size: 19px; }
+  /* One scrollable line on phones, so seven chips do not add three rows to
+     the sticky header. */
+  .wx-dash .run-chips { order: 10; width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wx-dash .mg-svg * { transition: none !important; animation: none !important; }
+}

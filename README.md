@@ -123,21 +123,20 @@ You get a full-screen home-screen app with the radar icon. Regenerate icons with
 
 | Panel | Source | Notes |
 | ----- | ------ | ----- |
-| **Briefing (top)** | *computed in-app* | plain-language synthesis: current setup, next 18–24 h, main hazards + likelihood, ensemble confidence read, what to watch |
+| **The Read (top)** | *computed in-app* (rule-based, no LLM) | one headline + up to 3 bullets: onset/end and precip type from the freshest model run, RRFS-vs-HRRR timing, snow level vs nearby passes, peak gust, ensemble agreement; hazard chips labelled **NWS** (official alerts, never filtered) vs **derived**; a "how this was read" disclosure keeps the ingredient findings, every derived 18-h hazard, and NWS max PoP/PoT |
 | Current conditions | NWS `api.weather.gov` | **actual observed** temp/dewpoint from the nearest station, plus alerts banner |
-| Next 24 hours | NWS forecastHourly | temperature + precip probability |
+| **Meteogram** | Open-Meteo model suite (RRFS, HRRR, NBM, GFS, AIGFS) + NWS hourly + NWS snow level | 48 h (or one day from the 7-day) on one time axis: sky strip, temperature per model with spread band + dew point + NWS, precip rate by type, wind arrows every 3 h (mph) + gust line, snow level with pass lines and crossing times, CAPE; shaded 15-min nowcast reach; hover/tap tooltip with every model |
 | Diagnostic parameters | NWS gridpoint + Open-Meteo **GFS** | mixing height, transport wind, Haines, PoT, WBGT, dispersion; CAPE/CIN/LI/PWAT/BL height/freezing level; 850/700/500 hPa temps & heights |
-| Meteorological analysis | *computed in-app* | rule-based interpretation of the raw numbers (instability, cap, lapse rates, moisture, mixing, ventilation, fire weather) + plain-language synthesis |
-| **Hazards & warnings** | NWS + SPC + *derived* | ① official NWS active alerts ② official probabilistic (NWS PoP/PoT + SPC Day-1/2 convective & fire outlooks, proxied) ③ **derived** 18-h likelihood for thunder / dry lightning / gusty-downburst winds / snow / fire — clearly marked *not official* |
-| **Wind** | NWS gridpoint + Open-Meteo | surface wind/gusts (both), transport wind, 500 mb wind; 18-h gust timeline; wind-advisory/high-wind flags |
-| **Snow** | Open-Meteo GFS + NWS gridpoint | snowfall (18 h + daily), snow depth, snow/freezing level; Tahoe lake-level (6,225 ft) + pass comparison |
+| Alerts banner | NWS active alerts | every alert, sorted warning → watch → advisory → statement (VTEC + event name; fail-safe), onset → end, elevation qualifiers in NWS's own words (verbatim when ambiguous) |
+| SPC outlooks | NOAA SPC (proxied) | Day-1/2 convective & fire-weather outlooks |
+| **Wind** | NWS gridpoint + Open-Meteo | surface wind/gusts (both), transport wind, 500 mb wind; wind-advisory/high-wind flags (the hourly timeline is in the meteogram) |
+| **Snow** | Open-Meteo GFS + NWS gridpoint | snowfall (18 h + daily), snow depth, freezing level, NWS snowfall; snow level now vs passes within 40 mi (+ Tahoe lake level) from the same merged series the meteogram draws |
 | Radar | Windy.com embed | radar + lightning, centered on the selected location (keyless basic embed, no proxy) |
 | GOES-West satellite | NOAA/NESDIS/STAR GOES-18 | band switcher (GeoColor / WV08 default / WV09 / IR13 / Air Mass), regional sector ↔ full disk |
 | **Model forecast maps** | Tropical Tidbits (GFS / RRFS / ECMWF) | latest full model run, proxied inline; fields: precip+MSLP, precip type (sim. radar), 10 m wind, total precip; Western-US/CONUS; 3-hourly forecast-hour slider + play |
 | Air quality | Open-Meteo air-quality | US AQI, PM2.5/PM10/ozone, color category, 24h trend |
-| Forecast confidence | Open-Meteo **ensemble** (gfs_seamless) | daily precip member spread = confidence |
 | **Road conditions** | Caltrans QuickMap + NDOT 511 | Caltrans map embedded (CA default); NDOT toggle (NV) is a link-out tile to nvroads.com; CA/NV only |
-| Extended forecast | NWS multi-day periods | with icons |
+| **7-Day** | NWS forecast + model suite + GEFS/AIGEFS ensembles | NWS highs/lows + icon, 8 three-hour precip-type blocks and onset/end sentence (native step shown), ensemble agreement bar (derived; hover for member spread); location vs NWS grid-cell elevation chip (amber if Δ > 500 ft); each day is a button that opens it in the meteogram |
 
 **Derived values computed in-app:** 850–700 & 700–500 mb lapse rates (°C/km),
 surface dewpoint depression, ventilation rate (mixing height × transport wind),
@@ -178,7 +177,7 @@ browser  ──►  NWS / Open-Meteo / GOES CDN / Windy embeds    (CORS-friendly
   were removed. The sounding is now `DiagnosticSoundingPanel`: an SVG Skew-T drawn from
   Open-Meteo GFS pressure levels, which never used the proxy.
 - SPC outlooks are `.png` (`day1otlk.png`, `fire_wx/day1otlk_fire.png`, …) and are still
-  proxied inline for the Hazards panel.
+  proxied inline for the SPC outlook panel.
 - GOES `wus` sector publishes 1000×1000 images while `psw`/`pnw` publish 1200×1200.
 - Model maps: NOAA **MAG** is now fully access-blocked (HTTP 403) to non-browser clients, so model graphics come from **Tropical Tidbits** (`mslp_pcpn`, `ref_frzn`, `mslp_wind`, `apcpn`). TT hotlink-protects images, so `/api/model` fetches them with a `Referer` and resolves the latest available run; `/api/model-info` reports the run + frame count. Inputs are whitelisted (model/field/region/frame) — not an open proxy.
 - **NDOT 511 (nvroads.com)** is a link-out tile, not an embed. Its map is drawn

@@ -72,7 +72,7 @@ physics in imperial. Formatting is delegated to a per-quantity display registry
 | heightKft (axis)    | m             | kft             | km      | 1 dp                       |
 | lapseRate           | °C/km         | °F/1000 ft      | °C/km   | 1 dp                       |
 | pwat                | mm            | in              | mm      | 2 dp in / 1 dp mm          |
-| wind/shear          | m/s           | kt              | m/s     | whole kt / 1 dp m/s        |
+| wind/shear          | m/s           | mph             | m/s     | whole mph / 1 dp m/s       |
 | pressure            | hPa           | hPa (no conv.)  | hPa     | whole                      |
 | cape / cin          | J/kg          | J/kg (no conv.) | J/kg    | nearest 10                 |
 | index (LI/Showalter)| °C/unitless   | as-is           | as-is   | 1 dp                       |

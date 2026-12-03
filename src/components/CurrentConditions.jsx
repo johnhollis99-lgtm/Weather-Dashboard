@@ -1,7 +1,8 @@
 import Panel, { ResourceState } from './Panel.jsx';
 import Sparkline from './Sparkline.jsx';
 import WindDial from './WindDial.jsx';
-import { displayParts, kmhToMs, windDir, localTime } from '../lib/units.js';
+import WindArrow from './WindArrow.jsx';
+import { compass8, displayParts, kmhToMs, localTime } from '../lib/units.js';
 import { useUnits } from '../lib/unitsContext.jsx';
 import { tempFill, textSafeOn } from '../lib/palette.js';
 import { seriesAround } from '../lib/series.js';
@@ -55,8 +56,8 @@ function Body({ o, cond, gfs }) {
     <>
       <div className="cc-main">
         {/* Signature: the station model. Sky cover in the centre disc, wind
-            barb on its shaft, temperature upper-left, dewpoint lower-left —
-            the plotting convention every forecaster already reads. */}
+            arrow + "SW 12 mph" to its right (the app's one wind glyph — no
+            knot barbs), temperature upper-left, dewpoint lower-left. */}
         <StationModel o={o} system={system} />
         <div className="cc-headline">
           <div className="cc-temp" style={headlineTint ? { color: headlineTint } : undefined}>
@@ -118,7 +119,7 @@ function Body({ o, cond, gfs }) {
           k="Wind"
           plain={
             o.windSpeedKmh != null
-              ? `${windDir(o.windDir)} ${displayParts('windSurface', kmhToMs(o.windSpeedKmh), system).text}`
+              ? `${compass8(o.windDir)} ${displayParts('windSurface', kmhToMs(o.windSpeedKmh), system).text}`
               : null
           }
           src={o.fieldSources?.windSpeedKmh}
@@ -168,17 +169,20 @@ function Body({ o, cond, gfs }) {
 // ---------------------------------------------------------------------------
 // Station model — meteorology's own glyph, five variables in one mark.
 // ---------------------------------------------------------------------------
-// Sky cover is drawn as the classic filled fraction of the centre disc; the
-// wind barb extends FROM the disc toward the direction the wind is coming from,
-// with standard 10 kt full barbs and 5 kt half barbs.
+// Sky cover is drawn as the classic filled fraction of the centre disc. Wind
+// is the app-wide arrow (points where it blows) with the FROM compass point and
+// mph beneath — the same glyph as the meteogram's wind lane. Knot barbs were
+// retired 2026-12-03.
 function StationModel({ o, system }) {
   const t = displayParts('temperature', o.temperatureC, system);
   const td = displayParts('temperature', o.dewpointC, system);
-  const knots = o.windSpeedKmh == null ? null : o.windSpeedKmh * 0.539957;
+  const ms = o.windSpeedKmh == null ? null : kmhToMs(o.windSpeedKmh);
+  const w = ms == null ? null : displayParts('windSurface', ms, system);
+  const calm = ms != null && ms < 0.45; // < 1 mph
   const dir = o.windDir;
   const cover = skyCover(o.textDescription);
 
-  const cx = 52;
+  const cx = 46;
   const cy = 44;
   const r = 13;
 
@@ -193,9 +197,34 @@ function StationModel({ o, system }) {
       {cover === 'few' && <path d={arcWedge(cx, cy, r, 90)} className="sm-fill" />}
       {cover !== 'clear' && <line x1={cx} y1={cy - r} x2={cx} y2={cy + r} className="sm-divider" />}
 
-      {/* Wind barb */}
-      {knots != null && dir != null && knots >= 1 && <WindBarb cx={cx} cy={cy} r={r} dir={dir} knots={knots} />}
-      {knots != null && knots < 1 && <circle cx={cx} cy={cy} r={r + 5} className="sm-calm" />}
+      {/* Wind arrow — points where it blows; label is where it comes FROM */}
+      {w && dir != null && !calm && (
+        <>
+          <WindArrow
+            cx={84}
+            cy={26}
+            dirFrom={dir}
+            len={9}
+            color="var(--ink-0)"
+            label={`${compass8(dir)} ${w.num}`}
+            labelDy={26}
+            fontSize={13}
+            strokeWidth={1.8}
+            title={`Wind from ${compass8(dir)} (${Math.round(dir)}°) at ${w.text}`}
+          />
+          <text x={84} y={66} textAnchor="middle" className="sm-wunit">
+            {w.unit}
+          </text>
+        </>
+      )}
+      {calm && (
+        <>
+          <circle cx={cx} cy={cy} r={r + 5} className="sm-calm" />
+          <text x={84} y={48} textAnchor="middle" className="sm-wunit">
+            calm
+          </text>
+        </>
+      )}
 
       {/* Temperature upper-left, dewpoint lower-left — plotting convention */}
       <text x={cx - r - 6} y={cy - 6} className="sm-temp" textAnchor="end">
@@ -210,7 +239,7 @@ function StationModel({ o, system }) {
 
 function stationModelLabel(o, t, td) {
   return `Station model: temperature ${t.text}, dewpoint ${td.text}, ${
-    o.windSpeedKmh != null ? `wind ${windDir(o.windDir)} ` : ''
+    o.windSpeedKmh != null ? `wind ${compass8(o.windDir)} ` : ''
   }${o.textDescription ? `, sky ${o.textDescription}` : ''}`;
 }
 
@@ -232,57 +261,6 @@ function arcWedge(cx, cy, r, deg) {
   const y = cy + r * Math.sin(rad);
   const large = deg > 180 ? 1 : 0;
   return `M ${cx} ${cy} L ${cx} ${cy - r} A ${r} ${r} 0 ${large} 1 ${x} ${y} Z`;
-}
-
-// Standard barb: shaft points INTO the wind, 10 kt full barbs, 5 kt half.
-function WindBarb({ cx, cy, r, dir, knots }) {
-  const len = 26;
-  const rad = ((dir - 90) * Math.PI) / 180;
-  const ux = Math.cos(rad);
-  const uy = Math.sin(rad);
-  const x0 = cx + ux * r;
-  const y0 = cy + uy * r;
-  const x1 = cx + ux * (r + len);
-  const y1 = cy + uy * (r + len);
-
-  const marks = [];
-  let remaining = Math.round(knots / 5) * 5;
-  let pos = r + len;
-  const px = -uy; // perpendicular
-  const py = ux;
-  const step = 5;
-  while (remaining >= 10 && pos > r + 6) {
-    marks.push(
-      <line
-        key={`f${pos}`}
-        x1={cx + ux * pos}
-        y1={cy + uy * pos}
-        x2={cx + ux * (pos - 3) + px * 9}
-        y2={cy + uy * (pos - 3) + py * 9}
-        className="sm-barb"
-      />,
-    );
-    remaining -= 10;
-    pos -= step;
-  }
-  if (remaining >= 5 && pos > r + 4) {
-    marks.push(
-      <line
-        key="h"
-        x1={cx + ux * pos}
-        y1={cy + uy * pos}
-        x2={cx + ux * (pos - 2) + px * 5}
-        y2={cy + uy * (pos - 2) + py * 5}
-        className="sm-barb"
-      />,
-    );
-  }
-  return (
-    <>
-      <line x1={x0} y1={y0} x2={x1} y2={y1} className="sm-barb" />
-      {marks}
-    </>
-  );
 }
 
 // `src` names the station a value was composited from (or "derived from RH").

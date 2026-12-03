@@ -7,7 +7,8 @@ import {
   interpByPressure,
   EPS,
 } from '../lib/soundingMath.js';
-import { displayParts, cToF } from '../lib/units.js';
+import { displayParts, display, compass8, cToF } from '../lib/units.js';
+import WindArrow from './WindArrow.jsx';
 
 // Plain-language hover explanations for each part of the chart (native SVG/HTML
 // <title>/title= tooltips — no JS, no overlap, work everywhere). Hover any
@@ -58,7 +59,7 @@ const PBOT = 1050; // hPa at chart bottom
 const TMIN = -42; // °C at bottom-left
 const TMAX = 44; // °C at bottom-right
 const SKEW = 0.62; // skew slope (px right per px up, as a fraction of height)
-const WINDX = xR + 60; // wind-barb column centerline
+const WINDX = xR + 60; // wind column centerline
 
 const lp = (p) => Math.log(p);
 const yOf = (p) => yT + ((lp(p) - lp(PTOP)) / (lp(PBOT) - lp(PTOP))) * PH;
@@ -69,7 +70,6 @@ const xOf = (t, p) => xBase(t) + SKEW * (yB - yOf(p));
 const PRESSURE_LINES = [1000, 850, 700, 500, 400, 300, 200, 150];
 const ISOTHERMS = [-40, -30, -20, -10, 0, 10, 20, 30, 40];
 const MIXING_RATIOS = [1, 2, 4, 7, 10, 16, 24]; // g/kg
-const round5 = (n) => Math.round(n / 5) * 5;
 
 // Build an SVG polyline "path" of (T,p) sample points.
 function curve(samples) {
@@ -123,63 +123,28 @@ function dewpointForMixingRatio(wgkg, p) {
   return dewpointFromVaporPressure(e);
 }
 
-// ---- Wind barb (kt) --------------------------------------------------------
-function WindBarb({ x, y, dir, speed, color }) {
-  const spd = round5(speed);
-  const rad = (dir * Math.PI) / 180;
-  const ux = Math.sin(rad); // unit vector toward the source (dir wind blows FROM)
-  const uy = -Math.cos(rad);
-  const L = 26;
-  const tipX = x + ux * L;
-  const tipY = y + uy * L;
-  const px = uy; // perpendicular (barb) direction
-  const py = -ux;
-  const elems = [<line key="staff" x1={x} y1={y} x2={tipX} y2={tipY} stroke={color} strokeWidth="1.4" />];
-  if (spd < 5) {
-    elems.push(<circle key="calm" cx={x} cy={y} r="3.5" fill="none" stroke={color} strokeWidth="1.2" />);
-    return <g>{elems}</g>;
+// ---- Wind column ------------------------------------------------------------
+// RENDERING ONLY (2026-12-03): the WMO knot barbs are retired app-wide. The
+// column now shows the app's one wind glyph — an arrow pointing where the wind
+// blows, labelled "SW 35" (FROM compass point + speed in the display unit) —
+// at the standard levels only. The sounding data and every derivation are
+// unchanged; the profile still carries kt internally (soundingProfile.js), and
+// this column converts kt → m/s only to hand the units registry its SI input.
+const STD_WIND_LEVELS = [850, 700, 500, 300]; // plus the surface
+const KT_PER_MS = 1.94384;
+
+/** Surface + the standard levels that exist above ground, nearest profile level within 5 hPa. */
+export function standardWindLevels(profile) {
+  const ok = (profile || []).filter((l) => Number.isFinite(l.windSpeed) && Number.isFinite(l.windDir) && Number.isFinite(l.pressure));
+  if (!ok.length) return [];
+  const sfc = ok[0];
+  const out = [{ ...sfc, tag: 'sfc' }];
+  for (const p of STD_WIND_LEVELS) {
+    if (p >= sfc.pressure - 10) continue; // at/below ground, or crowding the surface arrow
+    const near = ok.reduce((best, l) => (Math.abs(l.pressure - p) < Math.abs(best.pressure - p) ? l : best));
+    if (Math.abs(near.pressure - p) <= 5) out.push({ ...near, tag: `${p}` });
   }
-  let rem = spd;
-  let d = 0; // distance from tip inward
-  const BARB = 9;
-  let key = 0;
-  // Pennants (50 kt)
-  while (rem >= 50) {
-    const ax = tipX - ux * d;
-    const ay = tipY - uy * d;
-    const bx = tipX - ux * (d + 7);
-    const by = tipY - uy * (d + 7);
-    elems.push(
-      <polygon
-        key={`p${key++}`}
-        points={`${ax},${ay} ${bx},${by} ${ax + px * BARB},${ay + py * BARB}`}
-        fill={color}
-      />,
-    );
-    rem -= 50;
-    d += 9;
-  }
-  // Full barbs (10 kt)
-  while (rem >= 10) {
-    const ax = tipX - ux * d;
-    const ay = tipY - uy * d;
-    elems.push(<line key={`f${key++}`} x1={ax} y1={ay} x2={ax + px * BARB} y2={ay + py * BARB} stroke={color} strokeWidth="1.4" />);
-    rem -= 10;
-    d += 5;
-  }
-  // Half barb (5 kt)
-  if (rem >= 5) {
-    if (d === 0) d = 5; // keep a half barb off the very tip
-    const ax = tipX - ux * d;
-    const ay = tipY - uy * d;
-    elems.push(<line key={`h${key++}`} x1={ax} y1={ay} x2={ax + px * (BARB / 2)} y2={ay + py * (BARB / 2)} stroke={color} strokeWidth="1.4" />);
-  }
-  return (
-    <g>
-      <title>{`${Math.round(dir)}° / ${spd} kt`}</title>
-      {elems}
-    </g>
-  );
+  return out;
 }
 
 // ---- Layer toggle definitions ---------------------------------------------
@@ -203,7 +168,7 @@ export default function DiagnosticSounding({ profile, surface, units = 'imperial
   const [active, setActive] = useState('all');
   const uid = useId(); // unique per instance → no id collisions when multiple charts share a page
 
-  const a = useMemo(() => analyzeSounding(profile, { surface }), [profile, surface]);
+  const a = useMemo(() => analyzeSounding(profile, { surface, system: units }), [profile, surface, units]);
   const dim = (group) => (active === 'all' || active === group ? 1 : 0.12);
 
   const path = a.surfaceBased.parcelPath;
@@ -253,7 +218,7 @@ export default function DiagnosticSounding({ profile, surface, units = 'imperial
   const lfcM = a.lfc ? marker(a.lfc.pressure, parcelTempAt(path, a.lfc.pressure)) : null;
   const elM = a.el ? marker(a.el.pressure, parcelTempAt(path, a.el.pressure)) : null;
   // Flip a marker label to the left when it nears the plot's right edge, so it
-  // never collides with the wind-barb column.
+  // never collides with the wind column.
   const labelSide = (mx) => (mx > xR - 110 ? { x: mx - 8, anchor: 'end' } : { x: mx + 8, anchor: 'start' });
 
   // Anchor for an in-region value callout: a point `frac` of the way (in log-p)
@@ -311,10 +276,8 @@ export default function DiagnosticSounding({ profile, surface, units = 'imperial
       : ', no cap detected') +
     '.';
 
-  // Skip levels with missing winds (don't fabricate a barb); thin if very dense.
-  const windLevels = profile
-    .filter((l) => Number.isFinite(l.windSpeed) && Number.isFinite(l.windDir))
-    .filter((_, i, arr) => i % (arr.length > 16 ? 2 : 1) === 0);
+  // Surface + 850/700/500/300 mb (those above ground); missing winds are skipped, never fabricated.
+  const windLevels = standardWindLevels(profile);
 
   return (
     <div className="dsounding" data-theme={theme}>
@@ -485,7 +448,7 @@ export default function DiagnosticSounding({ profile, surface, units = 'imperial
           </g>
         )}
 
-        {/* wind barbs + 0–6 km shear highlight */}
+        {/* wind arrows (sfc + standard levels) + 0–6 km shear highlight */}
         <g style={{ opacity: dim('shear') }}>
           <rect
             x={WINDX - 34}
@@ -500,16 +463,29 @@ export default function DiagnosticSounding({ profile, surface, units = 'imperial
           <text x={WINDX} y={shearHi.yTop - 5} className="skt-anno shear" textAnchor="middle">
             0–6 km
           </text>
-          {windLevels.map((l, i) => (
-            <WindBarb
-              key={`wb${i}`}
-              x={WINDX}
-              y={yOf(l.pressure)}
-              dir={l.windDir}
-              speed={l.windSpeed}
-              color="var(--skt-barb)"
-            />
-          ))}
+          <text x={WINDX} y={yT + 10} className="skt-anno" textAnchor="middle">
+            wind · {displayParts('wind', 0, units).unit}
+          </text>
+          {windLevels.map((l) => {
+            const ms = l.windSpeed / KT_PER_MS;
+            const lvl = l.tag === 'sfc' ? 'Surface' : `${l.tag} mb`;
+            return (
+              <WindArrow
+                key={`wa${l.tag}`}
+                cx={WINDX - 22}
+                cy={yOf(l.pressure)}
+                dirFrom={l.windDir}
+                len={9}
+                color="var(--skt-wind)"
+                label={`${compass8(l.windDir)} ${displayParts('wind', ms, units).num}`}
+                labelAnchor="start"
+                labelDx={14}
+                labelDy={4}
+                fontSize={12}
+                title={`${lvl}: wind from ${compass8(l.windDir)} (${Math.round(l.windDir)}°) at ${display('wind', ms, units)}`}
+              />
+            );
+          })}
         </g>
       </svg>
 

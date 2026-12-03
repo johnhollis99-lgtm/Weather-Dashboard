@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import Panel from './Panel.jsx';
 import ThresholdChip from './ThresholdChip.jsx';
-import { displayParts, kmhToMs, fToC, windDir, fmt } from '../lib/units.js';
+import { displayParts, kmhToMs, fToC, compass8, fmt } from '../lib/units.js';
 import { useUnits } from '../lib/unitsContext.jsx';
 import {
   CAPE,
@@ -138,7 +138,7 @@ function Body({ diag, location }) {
   const transportWind =
     transportWindMs == null
       ? null
-      : `${windDir(nws.transportWindDirection?.value)} ${displayParts('windSurface', transportWindMs, system).text}`;
+      : `${compass8(nws.transportWindDirection?.value)} ${displayParts('windSurface', transportWindMs, system).text}`;
 
   return (
     <>

@@ -103,16 +103,30 @@ export async function loadModelDataLayer({ lat, lon }, { base = '', now = Date.n
           }),
         )
       : official;
-  const snowLevel = { official, derived, series };
+  // Ungated twin (official else derived at every hour) — the dormant check's
+  // input: a dry window must read "high", not "unknown".
+  const ungated =
+    official.ok || derived.ok
+      ? wrap(() =>
+          mergeSnowLevels(official.ok ? official.value : [], derived.ok ? derived.value : [], {
+            times: best.length ? best.map((b) => b.t) : (derived.ok ? derived.value : []).map((d) => d.t),
+            wetAt: () => true,
+          }),
+        )
+      : official;
+  const snowLevel = { official, derived, series, ungated };
   const levels = series.ok ? series.value.filter((p) => p.ft != null) : [];
   const passes = passesNear(lat, lon);
   const crossings = passes.length ? passCrossings(levels, { from: now }, passes) : null;
+  // Default (next-48 h) window. The meteogram re-runs dormantCheck for a
+  // clicked day against snowLevel.ungated.
   const dormant =
-    suite.ok && locationFt != null
-      ? dormantCheck({ snowLevels: levels, suiteModels: suite.value.models, locationFt, now })
-      : { dormant: false, summary: 'Cannot assess — suite unavailable.' };
+    ungated.ok && locationFt != null
+      ? dormantCheck({ snowLevels: ungated.value, locationFt, t0: now })
+      : { dormant: false, summary: 'Cannot assess — snow-level data unavailable.' };
 
   return {
+    now, // the instant every piece above was computed for
     chips,
     metaError: meta.ok ? null : meta.error,
     suite,

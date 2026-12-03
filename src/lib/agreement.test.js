@@ -120,3 +120,17 @@ describe('combinedAgreement', () => {
     }
   });
 });
+
+describe('precip member spread (what the Confidence panel showed)', () => {
+  it('carries mean / min / max member totals per day', () => {
+    const { days } = combinedAgreement(tahoeEns, ENSEMBLE_MODELS);
+    expect(days).toHaveLength(7);
+    for (const d of days) {
+      expect(d.byModel[0].model).toBe('GEFS');
+      const p = d.byModel[0].precip;
+      expect(Number.isFinite(p.mean)).toBe(true);
+      expect(p.min).toBeLessThanOrEqual(p.mean);
+      expect(p.mean).toBeLessThanOrEqual(p.max);
+    }
+  });
+});

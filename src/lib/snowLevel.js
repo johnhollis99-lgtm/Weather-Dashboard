@@ -291,64 +291,46 @@ export function passCrossings(series, opts, passes = passesByElevation()) {
 // ---------------------------------------------------------------------------
 
 /**
- * Nothing snow-related worth showing for the next 48 h?
+ * Is the snow lane worth drawing for this window?
  *
- * Dormant iff BOTH hold over [now, now + 48 h):
- *   1. the LOWEST snow level stays > location elevation + 3,000 ft, and
- *   2. NO model in the suite totals measurable precipitation (≥ 0.01 in).
- * The precip test is "no model", not "the best model": one model producing a
- * storm is enough to keep the snow layer awake.
+ * Dormant iff the LOWEST snow level over [t0, t1) stays strictly above
+ * location elevation + DORMANT_MARGIN_FT. Precipitation does not enter into it
+ * (rule changed 2026-12-03, P3): a storm whose snow level never comes within
+ * 3,000 ft of here is a rain event, and the snow lane has nothing to say.
+ *
+ * Pass the UNGATED series (official where NWS publishes it, else derived at
+ * every hour — `snowLevel.ungated` from loadModelDataLayer). The display series
+ * blanks derived hours with no nearby precipitation, which would make a dry
+ * window read "unknown" instead of "high".
  *
  * @param {object} a
- * @param {Array}  a.snowLevels   official preferred, else derived ({t, ft, endT?})
- * @param {Array}  a.suiteModels  normalizeSuite(...).models
+ * @param {Array}  a.snowLevels  [{t, ft, endT?}]
  * @param {number} a.locationFt
- * @param {number} a.now
- * @returns {{ dormant:boolean, summary:string, minSnowLevelFt:number|null, maxPrecipMm:number|null, wetModel?:string }}
+ * @param {number} a.t0          window start (ms)
+ * @param {number} [a.t1]        window end (ms); default t0 + DORMANT_WINDOW_H
+ * @returns {{ dormant:boolean, summary:string, minSnowLevelFt:number|null, minT?:number }}
  */
-export function dormantCheck({ snowLevels, suiteModels, locationFt, now }) {
-  const end = now + DORMANT_WINDOW_H * 3600_000;
-  const inWin = (s) => (s.endT ?? s.t + 1) > now && s.t < end;
+export function dormantCheck({ snowLevels, locationFt, t0, t1 = t0 + DORMANT_WINDOW_H * 3600_000 }) {
+  const inWin = (s) => (s.endT ?? s.t + 1) > t0 && s.t < t1;
   const levels = (snowLevels || []).filter((s) => s.ft != null && inWin(s));
-  const minSnowLevelFt = levels.length ? Math.min(...levels.map((s) => s.ft)) : null;
-
-  let maxPrecipMm = null;
-  let wetModel;
-  for (const m of suiteModels || []) {
-    const hrs = m.hours.filter((h) => h.t >= now && h.t < end && h.precip != null);
-    if (!hrs.length) continue;
-    const tot = hrs.reduce((a, h) => a + h.precip, 0);
-    if (maxPrecipMm == null || tot > maxPrecipMm) {
-      maxPrecipMm = tot;
-      wetModel = m.model;
-    }
-  }
-
   const fmtFt = (v) => `${Math.round(v / 100) * 100}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  if (minSnowLevelFt == null || maxPrecipMm == null) {
-    return { dormant: false, summary: 'Cannot assess — snow-level or precipitation data unavailable.', minSnowLevelFt, maxPrecipMm };
+  if (!levels.length || locationFt == null) {
+    return { dormant: false, summary: 'Cannot assess — snow-level data unavailable for this window.', minSnowLevelFt: null };
   }
-  const highEnough = minSnowLevelFt > locationFt + DORMANT_MARGIN_FT;
-  const dry = maxPrecipMm < MEASURABLE_MM;
-  if (highEnough && dry) {
+  const low = levels.reduce((a, b) => (b.ft < a.ft ? b : a));
+  const minSnowLevelFt = low.ft;
+  if (minSnowLevelFt > locationFt + DORMANT_MARGIN_FT) {
     return {
       dormant: true,
-      summary:
-        `Quiet: the snow level stays at or above ${fmtFt(minSnowLevelFt)} ft ` +
-        `(${fmtFt(minSnowLevelFt - locationFt)} ft above here) and no model shows measurable precipitation in the next 48 h.`,
+      summary: `Quiet: the snow level stays at or above ${fmtFt(minSnowLevelFt)} ft (${fmtFt(minSnowLevelFt - locationFt)} ft above here).`,
       minSnowLevelFt,
-      maxPrecipMm,
+      minT: low.t,
     };
   }
-  const why = [];
-  if (!highEnough) {
-    why.push(
-      minSnowLevelFt <= locationFt
-        ? `snow level falls to ${fmtFt(minSnowLevelFt)} ft, below this location (${fmtFt(locationFt)} ft)`
-        : `snow level falls to ${fmtFt(minSnowLevelFt)} ft, only ${fmtFt(minSnowLevelFt - locationFt)} ft above this location ` +
-            `(quiet needs > ${fmtFt(DORMANT_MARGIN_FT)})`,
-    );
-  }
-  if (!dry) why.push(`${wetModel} totals ${(maxPrecipMm / 25.4).toFixed(2)} in of precipitation in 48 h`);
-  return { dormant: false, summary: `Active: ${why.join('; ')}.`, minSnowLevelFt, maxPrecipMm, wetModel };
+  const why =
+    minSnowLevelFt <= locationFt
+      ? `snow level falls to ${fmtFt(minSnowLevelFt)} ft, below this location (${fmtFt(locationFt)} ft)`
+      : `snow level falls to ${fmtFt(minSnowLevelFt)} ft, only ${fmtFt(minSnowLevelFt - locationFt)} ft above this location ` +
+        `(quiet needs > ${fmtFt(DORMANT_MARGIN_FT)})`;
+  return { dormant: false, summary: `Active: ${why}.`, minSnowLevelFt, minT: low.t };
 }

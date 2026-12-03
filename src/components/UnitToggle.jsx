@@ -1,7 +1,7 @@
 import { useUnits } from '../lib/unitsContext.jsx';
 
 // Compact imperial/metric switch for the header corner. One control flips the
-// whole dashboard's display units (°F·ft ↔ °C·m); the choice persists. Physics
+// whole dashboard's display units (°F·mph ↔ °C·m/s); the choice persists. Physics
 // is unaffected — this only changes formatting.
 export default function UnitToggle() {
   const { system, setSystem } = useUnits();
@@ -12,9 +12,9 @@ export default function UnitToggle() {
         className={system === 'imperial' ? 'active' : ''}
         aria-pressed={system === 'imperial'}
         onClick={() => setSystem('imperial')}
-        title="Imperial — °F, ft, in, kt"
+        title="Imperial — °F, ft, in, mph"
       >
-        °F · ft
+        °F / mph
       </button>
       <button
         type="button"
@@ -23,7 +23,7 @@ export default function UnitToggle() {
         onClick={() => setSystem('metric')}
         title="Metric (SI) — °C, m, mm, m/s"
       >
-        °C · m
+        °C / m/s
       </button>
     </div>
   );

@@ -47,6 +47,8 @@ link-out only (no embed, no proxy): NDOT 511 (nvroads.com), Zoom Earth
     `mergeSnowLevels` (the ONE series the UI shows: official wherever NWS has it; derived
     only in gaps AND with precip within ±3 h, else null + reason — never peers),
     pass-crossing helper (scoped by `passesNear` in passes.js, 40 mi), dormant check
+    (min snow level over the meteogram window > elevation + 3,000 ft; precip ignored;
+    judged on the UNGATED series `snowLevel.ungated`)
   - `src/lib/agreement.js` — 7-day GEFS + AIGEFS member agreement
   - `src/lib/timingStrips.js` — 7 × 8 3-h precip-type blocks + onset/end sentence. Block
     type and sentence come from the SAME hourly phases (rain hours + snow hours in a block
@@ -54,8 +56,11 @@ link-out only (no embed, no proxy): NDOT 511 (nvroads.com), Zoom Earth
   - `src/lib/forecastPoint.js` — NWS grid-cell vs location elevation flag
 - Proxy + inline-image/embeds: `server/index.js`
 - Diagnostics math: `src/lib/diagnostics.js`
-- Rule-based analysis, 18-h hazard assessment, briefing: `src/lib/analysis.js`
-- Ensemble math: `src/lib/ensemble.js`
+- Rule-based analysis, 18-h hazard assessment: `src/lib/analysis.js` (`briefing()` is no longer rendered)
+- The Read (headline/bullets/chips, rule-based): `src/lib/theRead.js` → `TheRead.jsx`
+- NWS alert parsing (tier from VTEC + event name, fail-safe, never filters): `src/lib/alerts.js`
+- Meteogram lanes/placement (pure): `src/lib/meteogram.js` → `Meteogram.jsx`; 7-day rows: `src/lib/sevenDay.js` → `SevenDay.jsx`
+- Location-local clock helpers: `src/lib/localClock.js`; one-time unit-pref migration (kt → mph): `src/lib/unitPrefs.js`
 - Per-location source selection (GOES sector, sounding station, SPC sector,
   Tahoe lake level, CA/NV road state): `src/lib/locations.js`
 - Tahoe pass metadata (elevation, grid, chain control, SNOTEL): `src/lib/passes.js` —
@@ -82,7 +87,7 @@ link-out only (no embed, no proxy): NDOT 511 (nvroads.com), Zoom Earth
   forward is `DiagnosticSoundingPanel` (SVG, drawn from Open-Meteo GFS pressure levels via
   `src/api/soundingProfile.js`) — it never depended on the proxy.
 - SPC outlooks are now `.png` (`day1otlk.png`, `fire_wx/day1otlk_fire.png`). This route
-  (`/api/spc-outlook`, SPC's `/products/outlook/` tree) is **live and used by `Hazards`** —
+  (`/api/spc-outlook`, SPC's `/products/outlook/` tree) is **live and used by `SpcOutlook`** —
   it is unrelated to the removed mesoanalysis route.
 - GOES `wus` sector is 1000×1000; `psw`/`pnw` are 1200×1200.
 - **Radar = the Windy radar embed** (col-8 in Imagery). The Leaflet radar (IEM N0Q +
@@ -127,7 +132,7 @@ link-out only (no embed, no proxy): NDOT 511 (nvroads.com), Zoom Earth
 ## Conventions / constraints
 - Keyless sources only. NWS needs a descriptive User-Agent (browser supplies one; proxy sets its own).
 - Every panel wraps fetches in try/catch with visible loading/error states.
-- **Units:** compute physics in SI; format via the per-quantity registry in `src/lib/units.js` (`display`/`displayParts`). Imperial is the default; the header `UnitToggle` (state in `src/lib/unitsContext.jsx`, persisted to `localStorage`) only re-formats. CAPE/CIN/pressure are J/kg & hPa in both systems. Full policy + table: `docs/build-spec.md` → "Units policy". Converters/invariance tested in `src/lib/units.test.js` (`npm test`).
+- **Units:** compute physics in SI; format via the per-quantity registry in `src/lib/units.js` (`display`/`displayParts`). Imperial is the default, and its wind unit is **mph everywhere** (no knots displayed anywhere, 2026-12-03; a saved "kt" preference migrates once via `unitPrefs.js`); the header `UnitToggle` ("°F / mph" · "°C / m/s") (state in `src/lib/unitsContext.jsx`, persisted to `localStorage`) only re-formats. CAPE/CIN/pressure are J/kg & hPa in both systems. Full policy + table: `docs/build-spec.md` → "Units policy". Converters/invariance tested in `src/lib/units.test.js` (`npm test`).
 - Probabilities are labeled **official vs. derived**; the 18-h hazard assessment is explicitly "derived, not an official probability."
 - Dark theme; auto-refresh every 5 min.
 - Not for operational/life-safety use (see footer disclaimer).

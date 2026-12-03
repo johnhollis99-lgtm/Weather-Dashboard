@@ -15,6 +15,8 @@
 // All functions are pure and individually exported so the physics can be unit
 // tested in isolation (see soundingMath.test.js).
 
+import { DEFAULT_SYSTEM, display } from './units.js';
+
 // ---- Physical constants ---------------------------------------------------
 
 export const G = 9.80665; // gravity, m/s²
@@ -27,6 +29,7 @@ export const KAPPA = RD / CP; // ≈ 0.2854 (Poisson exponent)
 export const GAMMA_D = G / CP; // dry adiabatic lapse rate, K/m (≈ 0.00976 → 9.76 °C/km)
 export const P0 = 1000.0; // reference pressure, hPa
 export const C2K = 273.15;
+export const KT_PER_MS = 1.94384; // wind speed conversion (internal shear is in kt)
 
 export const cToK = (c) => c + C2K;
 export const kToC = (k) => k - C2K;
@@ -584,8 +587,11 @@ export const STORM_THRESHOLDS = {
  * @param {{cape:number, cin:number, shear6km:number}} params
  * @returns {string}
  */
-export function stormModeNarrative({ cape, cin, shear6km }) {
+export function stormModeNarrative({ cape, cin, shear6km }, { system = DEFAULT_SYSTEM } = {}) {
   const T = STORM_THRESHOLDS;
+  // Shear is computed in kt (thresholds below are kt, the operational
+  // convention) but DISPLAYED through the units registry like every wind.
+  const shearText = (kt) => (kt == null ? '—' : display('wind', kt / KT_PER_MS, system));
   if (cape == null || !Number.isFinite(cape)) return 'Insufficient data to assess convective mode.';
   const capeR = Math.round(cape);
   const shearR = shear6km == null ? null : Math.round(shear6km);
@@ -595,13 +601,13 @@ export function stormModeNarrative({ cape, cin, shear6km }) {
   }
   if (cape >= T.CAPE_HIGH) {
     if (shearR != null && shearR >= T.SHEAR_SUPERCELL)
-      return `Strong instability (CAPE ${capeR} J/kg) with ${shearR}-kt deep shear — supercells likely if storms initiate.`;
+      return `Strong instability (CAPE ${capeR} J/kg) with ${shearText(shearR)} deep shear — supercells likely if storms initiate.`;
     if (shearR != null && shearR < T.SHEAR_WEAK)
-      return `Strong instability (CAPE ${capeR} J/kg) but weak shear (${shearR} kt) — pulse/multicell storms, locally heavy.`;
-    return `Strong instability (CAPE ${capeR} J/kg) with moderate shear (${shearR ?? '—'} kt) — organized multicells; a few supercells possible.`;
+      return `Strong instability (CAPE ${capeR} J/kg) but weak shear (${shearText(shearR)}) — pulse/multicell storms, locally heavy.`;
+    return `Strong instability (CAPE ${capeR} J/kg) with moderate shear (${shearText(shearR)}) — organized multicells; a few supercells possible.`;
   }
   if (shearR != null && shearR >= T.SHEAR_SUPERCELL)
-    return `Moderate instability (CAPE ${capeR} J/kg) with strong shear (${shearR} kt) — organized, potentially severe storms.`;
+    return `Moderate instability (CAPE ${capeR} J/kg) with strong shear (${shearText(shearR)}) — organized, potentially severe storms.`;
   return `Moderate instability (CAPE ${capeR} J/kg) — scattered showers and thunderstorms possible.`;
 }
 
@@ -632,7 +638,7 @@ export function analyzeSounding(profile, opts = {}) {
   const { inversions, cap } = cappingInversions(profile);
   const mh = opts.surfaceMaxTemp != null ? mixingHeight(profile, opts.surfaceMaxTemp) : null;
 
-  const narrative = stormModeNarrative({ cape: sb.cape, cin: sb.cin, shear6km: shear.shear0_6km });
+  const narrative = stormModeNarrative({ cape: sb.cape, cin: sb.cin, shear6km: shear.shear0_6km }, { system: opts.system });
 
   return {
     surfaceBased: sb,

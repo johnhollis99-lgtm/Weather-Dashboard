@@ -70,7 +70,7 @@ export function membersFor(hourly, varName, modelId, multi) {
 
 /**
  * Per-day agreement for one ensemble.
- * @returns Array<{ date, n, tmax:{mean, sd, p10, p90, level}, precip:{fraction, agree, level}, level }>
+ * @returns Array<{ date, n, tmax:{mean, sd, p10, p90, level}, precip:{fraction, agree, level, mean, min, max (mm)}, level }>
  */
 export function ensembleAgreement(json, modelId, { multi = true, days = DAYS } = {}) {
   const h = json?.hourly;
@@ -106,7 +106,15 @@ export function ensembleAgreement(json, modelId, { multi = true, days = DAYS } =
       p90: quantile(highs, 0.9),
       level: tmaxLevel(tsd),
     };
-    const precip = { fraction, agree, level: precipLevel(agree) };
+    // Member daily totals (mm) — the spread the old Confidence panel showed.
+    const precip = {
+      fraction,
+      agree,
+      level: precipLevel(agree),
+      mean: totals.reduce((a, b) => a + b, 0) / totals.length,
+      min: Math.min(...totals),
+      max: Math.max(...totals),
+    };
     return { date, n: Math.min(highs.length, totals.length), tmax, precip, level: worstLevel(tmax.level, precip.level) };
   });
 }
