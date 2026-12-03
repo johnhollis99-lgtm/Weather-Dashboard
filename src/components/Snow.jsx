@@ -1,7 +1,8 @@
 import Panel, { ResourceState } from './Panel.jsx';
 import { pickGridValue, nearestHourIndex } from '../lib/diagnostics.js';
 import { fmt, mToFt } from '../lib/units.js';
-import { TAHOE_LAKE_FT, TAHOE_PASSES, isTahoeArea } from '../lib/locations.js';
+import { TAHOE_LAKE_FT, isTahoeArea } from '../lib/locations.js';
+import { passesByElevation } from '../lib/passes.js';
 
 // Snowfall, snow depth, and snow/freezing level — Open-Meteo GFS hourly + NWS
 // gridpoint snowfallAmount/snowLevel. For Tahoe, compares snow level to lake
@@ -77,8 +78,13 @@ export default function Snow({ gfs, grid, location }) {
               <>
                 <div className="snow-context">
                   <SnowRow name={`Lake level (${TAHOE_LAKE_FT.toLocaleString()} ft)`} ft={TAHOE_LAKE_FT} snowLevelFt={snowLevelFt} />
-                  {TAHOE_PASSES.map((p) => (
-                    <SnowRow key={p.name} name={`${p.name} (${p.ft.toLocaleString()} ft)`} ft={p.ft} snowLevelFt={snowLevelFt} />
+                  {passesByElevation().map((p) => (
+                    <SnowRow
+                      key={p.id}
+                      name={`${p.displayName} (${p.route}, ${p.elevationFt.toLocaleString()} ft)`}
+                      ft={p.elevationFt}
+                      snowLevelFt={snowLevelFt}
+                    />
                   ))}
                 </div>
                 <div className="obs-note">

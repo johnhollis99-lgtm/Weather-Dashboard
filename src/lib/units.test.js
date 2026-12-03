@@ -3,6 +3,7 @@ import {
   cToF,
   fToC,
   mToFt,
+  ftToM,
   mmToIn,
   msToKt,
   kmhToMs,
@@ -28,10 +29,12 @@ describe('converters (known pairs)', () => {
     expect(fToC(212)).toBeCloseTo(100, 9);
     expect(kmhToMs(3.6)).toBeCloseTo(1, 9);
     expect(deltaCToF(10)).toBeCloseTo(18, 9); // a 10°C difference == an 18°F difference
+    expect(ftToM(3280.84)).toBeCloseTo(1000, 2);
+    expect(mToFt(ftToM(7234))).toBeCloseTo(7234, 6); // pass elevations survive the round trip
   });
 
   it('all converters are null-safe', () => {
-    for (const f of [cToF, fToC, mToFt, mmToIn, msToKt, kmhToMs, deltaCToF]) {
+    for (const f of [cToF, fToC, mToFt, ftToM, mmToIn, msToKt, kmhToMs, deltaCToF]) {
       expect(f(null)).toBeNull();
     }
   });
@@ -113,7 +116,7 @@ describe('unit-invariant quantities', () => {
   });
 
   it('every quantity renders in every system without throwing', () => {
-    const keys = ['temperature', 'tempDelta', 'height', 'heightKft', 'lapseRate', 'pwat', 'wind', 'windSurface', 'pressure', 'cape', 'cin', 'index'];
+    const keys = ['temperature', 'tempDelta', 'height', 'elevation', 'heightKft', 'lapseRate', 'pwat', 'wind', 'windSurface', 'pressure', 'cape', 'cin', 'index'];
     for (const key of keys) {
       for (const sys of SYSTEMS) {
         expect(typeof display(key, 1, sys)).toBe('string');

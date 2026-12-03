@@ -57,17 +57,14 @@ export function nearestRadar(lat, lon) {
   return { id: best[2], name: best[3], lat: best[0], lon: best[1] };
 }
 
-// Tahoe-area reference elevations (feet) for snow-level context.
+// Tahoe lake level (feet) — the floor of the snow-level comparison.
 export const TAHOE_LAKE_FT = 6225;
-export const TAHOE_PASSES = [
-  { name: 'Spooner Summit (US-50 NV)', ft: 7146 },
-  { name: 'Donner Summit (I-80)', ft: 7056 },
-  { name: 'Echo Summit (US-50)', ft: 7382 },
-  { name: 'Kingsbury Grade (SR-207)', ft: 7334 },
-  { name: 'Luther Pass (SR-89)', ft: 7740 },
-  { name: 'Carson Pass (SR-88)', ft: 8574 },
-  { name: 'Mt Rose Summit (SR-431)', ft: 8911 },
-];
+
+// The passes themselves moved to src/lib/passes.js, which is now the single
+// source of truth for pass elevation, forecast grid, road jurisdiction, and
+// observation sites. Two lists of pass elevations is how 'Donner Summit'
+// carried 7,056 ft — the old US-40 pass, a different road — for months without
+// anything failing. Do not reintroduce a second one here.
 
 // Is this location in/around the Tahoe basin (so the lake/pass context applies)?
 export function isTahoeArea(lat, lon) {

@@ -8,6 +8,7 @@ export const kmhToMs = (k) => (k == null ? null : k / 3.6);
 export const msToKt = (ms) => (ms == null ? null : ms * 1.94384);
 export const msToMph = (ms) => (ms == null ? null : ms * 2.236936);
 export const mToFt = (m) => (m == null ? null : m * 3.28084);
+export const ftToM = (ft) => (ft == null ? null : ft / 3.28084);
 export const mmToIn = (mm) => (mm == null ? null : mm / 25.4);
 export const cmToIn = (cm) => (cm == null ? null : cm / 2.54);
 export const paToInHg = (pa) => (pa == null ? null : pa / 3386.389);
@@ -88,6 +89,16 @@ const REGISTRY = {
   height: {
     imperial: { to: mToFt, round: 100, digits: 0, suffix: 'ft' },
     metric: { to: id, round: 10, digits: 0, suffix: 'm' },
+  },
+  // Terrain elevation (pass summits, grid cells, observation sites): internal m.
+  // Distinct from `height` for the same reason `windSurface` is distinct from
+  // `wind` — same dimension, different job, and `height`'s round-to-100-ft is
+  // wrong here. Snapping to 100 ft would render Mt Rose Summit's surveyed 8,911
+  // as 8,900 and Echo Summit's 7,382 as 7,400, discarding exactly the precision
+  // a snow-level comparison turns on. Exact to the foot; no rounding.
+  elevation: {
+    imperial: { to: mToFt, digits: 0, suffix: 'ft' },
+    metric: { to: id, digits: 0, suffix: 'm' },
   },
   // Same height, expressed in thousands for an axis label (1 decimal).
   heightKft: {
