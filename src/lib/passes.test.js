@@ -10,6 +10,8 @@ import {
   amountGridFor,
   requiredGrids,
   requiredChainControlIds,
+  passesNear,
+  PASS_RELEVANCE_MI,
 } from './passes.js';
 import { displayParts, ftToM } from './units.js';
 
@@ -244,5 +246,28 @@ describe('elevation formatting', () => {
 
   it('follows the metric toggle like every other quantity', () => {
     expect(displayParts('elevation', ftToM(7234), 'metric').unit).toBe('m');
+  });
+});
+
+describe('passesNear — passes relevant to the picked location', () => {
+  it('gives South Lake Tahoe every pass, nearest-relevant first by elevation', () => {
+    const near = passesNear(38.9399, -119.9772);
+    expect(near.map((p) => p.id).sort()).toEqual(PASSES.map((p) => p.id).sort());
+    expect(near.every((p) => p.distanceMi <= PASS_RELEVANCE_MI)).toBe(true);
+  });
+
+  it('gives a coastal location none', () => {
+    expect(passesNear(33.1959, -117.3795)).toEqual([]); // Oceanside
+    expect(passesNear(37.7749, -122.4194)).toEqual([]); // San Francisco
+  });
+
+  it('gives Reno the passes it actually drives (Mt Rose, Donner)', () => {
+    const ids = passesNear(39.5296, -119.8138).map((p) => p.id);
+    expect(ids).toContain('mt-rose-summit');
+    expect(ids).toContain('donner-summit');
+  });
+
+  it('is empty for a missing location', () => {
+    expect(passesNear(null, null)).toEqual([]);
   });
 });

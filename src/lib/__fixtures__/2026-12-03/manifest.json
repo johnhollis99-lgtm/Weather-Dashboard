@@ -1,0 +1,41 @@
+{
+  "recordedAt": "2026-12-03T22:12:09.904Z",
+  "files": {
+    "meta.json": {
+      "url": "https://api.open-meteo.com/data/<id>/static/meta.json",
+      "note": "crs_wkt dropped, as the proxy does"
+    },
+    "south-lake-tahoe-suite.json": {
+      "url": "https://api.open-meteo.com/v1/gfs?latitude=38.94&longitude=-119.977&timeformat=unixtime&timezone=auto&wind_speed_unit=ms&hourly=temperature_2m,dew_point_2m,precipitation,rain,snowfall,showers,wind_speed_10m,wind_gusts_10m,wind_direction_10m,cape,freezing_level_height,weather_code&models=ncep_rrfs_conus,ncep_hrrr_conus,ncep_nbm_conus,ncep_aigfs025,gfs_global&forecast_days=8"
+    },
+    "south-lake-tahoe-nowcast.json": {
+      "url": "https://api.open-meteo.com/v1/gfs?latitude=38.94&longitude=-119.977&timeformat=unixtime&timezone=auto&wind_speed_unit=ms&minutely_15=precipitation,snowfall,temperature_2m,wind_gusts_10m&models=ncep_rrfs_conus_15min,ncep_hrrr_conus_15min&forecast_minutely_15=72&past_minutely_15=0"
+    },
+    "south-lake-tahoe-levels.json": {
+      "url": "https://api.open-meteo.com/v1/gfs?latitude=38.94&longitude=-119.977&timeformat=unixtime&timezone=auto&wind_speed_unit=ms&hourly=temperature_1000hPa,relative_humidity_1000hPa,geopotential_height_1000hPa,temperature_975hPa,relative_humidity_975hPa,geopotential_height_975hPa,temperature_950hPa,relative_humidity_950hPa,geopotential_height_950hPa,temperature_925hPa,relative_humidity_925hPa,geopotential_height_925hPa,temperature_900hPa,relative_humidity_900hPa,geopotential_height_900hPa,temperature_850hPa,relative_humidity_850hPa,geopotential_height_850hPa,temperature_800hPa,relative_humidity_800hPa,geopotential_height_800hPa,temperature_750hPa,relative_humidity_750hPa,geopotential_height_750hPa,temperature_700hPa,relative_humidity_700hPa,geopotential_height_700hPa,temperature_650hPa,relative_humidity_650hPa,geopotential_height_650hPa,temperature_600hPa,relative_humidity_600hPa,geopotential_height_600hPa,temperature_550hPa,relative_humidity_550hPa,geopotential_height_550hPa,temperature_500hPa,relative_humidity_500hPa,geopotential_height_500hPa,temperature_400hPa,relative_humidity_400hPa,geopotential_height_400hPa,temperature_300hPa,relative_humidity_300hPa,geopotential_height_300hPa,temperature_2m,relative_humidity_2m,surface_pressure&models=ncep_rrfs_conus&forecast_days=4"
+    },
+    "south-lake-tahoe-ensemble.json": {
+      "url": "https://ensemble-api.open-meteo.com/v1/ensemble?latitude=38.94&longitude=-119.977&timeformat=unixtime&timezone=auto&wind_speed_unit=ms&hourly=temperature_2m,precipitation&models=ncep_gefs_seamless,ncep_aigefs025&forecast_days=8"
+    },
+    "south-lake-tahoe-nws-grid.json": {
+      "url": "https://api.weather.gov/gridpoints/REV/34,81",
+      "note": "trimmed to properties.{updateTime, elevation, snowLevel}"
+    },
+    "oceanside-suite.json": {
+      "url": "https://api.open-meteo.com/v1/gfs?latitude=33.196&longitude=-117.379&timeformat=unixtime&timezone=auto&wind_speed_unit=ms&hourly=temperature_2m,dew_point_2m,precipitation,rain,snowfall,showers,wind_speed_10m,wind_gusts_10m,wind_direction_10m,cape,freezing_level_height,weather_code&models=ncep_rrfs_conus,ncep_hrrr_conus,ncep_nbm_conus,ncep_aigfs025,gfs_global&forecast_days=8"
+    },
+    "oceanside-nowcast.json": {
+      "url": "https://api.open-meteo.com/v1/gfs?latitude=33.196&longitude=-117.379&timeformat=unixtime&timezone=auto&wind_speed_unit=ms&minutely_15=precipitation,snowfall,temperature_2m,wind_gusts_10m&models=ncep_rrfs_conus_15min,ncep_hrrr_conus_15min&forecast_minutely_15=72&past_minutely_15=0"
+    },
+    "oceanside-levels.json": {
+      "url": "https://api.open-meteo.com/v1/gfs?latitude=33.196&longitude=-117.379&timeformat=unixtime&timezone=auto&wind_speed_unit=ms&hourly=temperature_1000hPa,relative_humidity_1000hPa,geopotential_height_1000hPa,temperature_975hPa,relative_humidity_975hPa,geopotential_height_975hPa,temperature_950hPa,relative_humidity_950hPa,geopotential_height_950hPa,temperature_925hPa,relative_humidity_925hPa,geopotential_height_925hPa,temperature_900hPa,relative_humidity_900hPa,geopotential_height_900hPa,temperature_850hPa,relative_humidity_850hPa,geopotential_height_850hPa,temperature_800hPa,relative_humidity_800hPa,geopotential_height_800hPa,temperature_750hPa,relative_humidity_750hPa,geopotential_height_750hPa,temperature_700hPa,relative_humidity_700hPa,geopotential_height_700hPa,temperature_650hPa,relative_humidity_650hPa,geopotential_height_650hPa,temperature_600hPa,relative_humidity_600hPa,geopotential_height_600hPa,temperature_550hPa,relative_humidity_550hPa,geopotential_height_550hPa,temperature_500hPa,relative_humidity_500hPa,geopotential_height_500hPa,temperature_400hPa,relative_humidity_400hPa,geopotential_height_400hPa,temperature_300hPa,relative_humidity_300hPa,geopotential_height_300hPa,temperature_2m,relative_humidity_2m,surface_pressure&models=ncep_rrfs_conus&forecast_days=4"
+    },
+    "oceanside-ensemble.json": {
+      "url": "https://ensemble-api.open-meteo.com/v1/ensemble?latitude=33.196&longitude=-117.379&timeformat=unixtime&timezone=auto&wind_speed_unit=ms&hourly=temperature_2m,precipitation&models=ncep_gefs_seamless,ncep_aigefs025&forecast_days=8"
+    },
+    "oceanside-nws-grid.json": {
+      "url": "https://api.weather.gov/gridpoints/SGX/52,36",
+      "note": "trimmed to properties.{updateTime, elevation, snowLevel}"
+    }
+  }
+}

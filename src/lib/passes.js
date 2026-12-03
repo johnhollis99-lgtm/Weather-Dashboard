@@ -301,6 +301,26 @@ export const passesByElevation = () => [...PASSES].sort((a, b) => a.elevationFt 
 
 export const passById = (id) => PASSES.find((p) => p.id === id) || null;
 
+// Passes "relevant" to a picked location: within this straight-line distance.
+// 40 mi spans the basin (South Lake Tahoe reaches all eight; Donner is 31 mi)
+// and reaches Mt Rose and Donner from Reno, without dragging Sierra passes
+// into a coastal or valley forecast (Oceanside, San Francisco → none).
+export const PASS_RELEVANCE_MI = 40;
+
+const haversineMi = (lat1, lon1, lat2, lon2) => {
+  const r = (d) => (d * Math.PI) / 180;
+  const a = Math.sin(r(lat2 - lat1) / 2) ** 2 + Math.cos(r(lat1)) * Math.cos(r(lat2)) * Math.sin(r(lon2 - lon1) / 2) ** 2;
+  return 2 * 3958.8 * Math.asin(Math.sqrt(a));
+};
+
+/** Passes within PASS_RELEVANCE_MI of (lat, lon), low → high, each with distanceMi. */
+export function passesNear(lat, lon, radiusMi = PASS_RELEVANCE_MI) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return [];
+  return passesByElevation()
+    .map((p) => ({ ...p, distanceMi: haversineMi(lat, lon, p.lat, p.lon) }))
+    .filter((p) => p.distanceMi <= radiusMi);
+}
+
 export const passesByTier = (tier) => PASSES.filter((p) => p.tier === tier);
 
 // The control point you meet driving INTO the basin, or null where the pass has

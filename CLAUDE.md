@@ -28,12 +28,30 @@ fetched directly from the browser. All data sources are **keyless/public**.
 ## Architecture
 ```
 browser ──► NWS, Open-Meteo, BigDataCloud, GOES CDN, Windy embeds   (CORS-OK / framable, direct)
-   └──► /api/* ──► Express proxy ──► SPC outlooks, Tropical Tidbits
+   └──► /api/* ──► Express proxy ──► SPC outlooks, Tropical Tidbits,
+                                     Open-Meteo model data layer (10-min cache)
 link-out only (no embed, no proxy): NDOT 511 (nvroads.com), Zoom Earth
 ```
 - Direct browser APIs: `src/api/*.js` (nws, openMeteo, geocoding, soundingProfile)
   - geocoding: Open-Meteo place search + **BigDataCloud** reverse geocode
     (`api.bigdatacloud.net/data/reverse-geocode-client`, keyless, CORS-enabled)
+- Model data layer fetchers (via `/api/om/*`): `src/api/modelData.js` — `loadModelDataLayer()`
+  returns everything below, normalized, each piece `{ ok, value } | { ok:false, error }`
+- Model data layer transforms (pure, unit-tested against dated real fixtures in
+  `src/lib/__fixtures__/<date>/`, re-record with `node scripts/record-fixtures.mjs`):
+  - `src/lib/modelSuite.js` — model registry, URL builders (shared with the proxy),
+    suite/nowcast normalizers, model-run chips + stale thresholds, **native step table**
+    (`nativeStepH`) and the **freshest-run chain** (`bestChain`/`pickHour`/`bestHourly`):
+    fresher init of HRRR/RRFS → the other → NBM → GFS. AIGFS is shown, never chosen.
+  - `src/lib/snowLevel.js` — wet-bulb solver, WBZ, official vs derived snow level,
+    `mergeSnowLevels` (the ONE series the UI shows: official wherever NWS has it; derived
+    only in gaps AND with precip within ±3 h, else null + reason — never peers),
+    pass-crossing helper (scoped by `passesNear` in passes.js, 40 mi), dormant check
+  - `src/lib/agreement.js` — 7-day GEFS + AIGEFS member agreement
+  - `src/lib/timingStrips.js` — 7 × 8 3-h precip-type blocks + onset/end sentence. Block
+    type and sentence come from the SAME hourly phases (rain hours + snow hours in a block
+    = mix); each day reports its coarsest native precip step, never the interpolated 1 h.
+  - `src/lib/forecastPoint.js` — NWS grid-cell vs location elevation flag
 - Proxy + inline-image/embeds: `server/index.js`
 - Diagnostics math: `src/lib/diagnostics.js`
 - Rule-based analysis, 18-h hazard assessment, briefing: `src/lib/analysis.js`
@@ -49,6 +67,10 @@ link-out only (no embed, no proxy): NDOT 511 (nvroads.com), Zoom Earth
 - `/api/ndot` — NDOT 511 reverse proxy. **No longer used by the UI** (Roads is a link-out
   tile since 2026-12-03, see gotchas); kept only until it is deliberately removed.
 - `/api/model`, `/api/model-info?model=gfs|rrfs|ecmwf` — Tropical Tidbits model maps (Referer + latest-run resolution; whitelisted)
+- `/api/om/{suite,nowcast,levels,ensemble}?lat&lon` and `/api/om/meta` — Open-Meteo model
+  data layer. URLs built server-side from `src/lib/modelSuite.js`; only lat/lon are free
+  inputs. Every upstream response cached 10 min (Open-Meteo fair use), in-flight requests
+  de-duplicated, failures never cached.
 - (`/api/zoomearth` was deleted 2026-12-03 — Zoom Earth is a link-out panel.)
 
 ## Upstream gotchas (already handled — keep these in mind)
@@ -76,6 +98,25 @@ link-out only (no embed, no proxy): NDOT 511 (nvroads.com), Zoom Earth
   hash `#view=lat,lon,zoomz`. It sends X-Frame-Options: SAMEORIGIN and its imagery never
   painted reliably inside a proxied iframe; the proxy route is deleted.
 - **Liftie is out** (Cloudflare challenge). Do not attempt any bypass.
+- **Open-Meteo model ids (verified 2026-12-03):**
+  - `/v1/gfs` with no `models=` (= `gfs_seamless`) returns **HRRR values bit-for-bit for the
+    first ~2 days**. The multi-model suite therefore uses `gfs_global` for its GFS column.
+  - The ensemble API answers `gfs_seamless` under its canonical id `ncep_gefs_seamless`
+    (response keys are suffixed `_ncep_gefs_seamless`) — request the canonical id.
+  - Unpublished vars come back all-null: NBM has no `freezing_level_height`; AIGFS has no
+    `dew_point_2m`, `wind_gusts_10m`, `cape` or `freezing_level_height`.
+  - AIGEFS members: `ncep_aigefs025` (31). **HGEFS has no members** on Open-Meteo — only
+    `ncep_hgefs025_ensemble_mean` — so it cannot vote on agreement.
+  - Native 15-min: `ncep_{rrfs,hrrr}_conus_15min`. The plain ids also answer `minutely_15`,
+    but interpolated from hourly.
+  - Run init times: `api.open-meteo.com/data/<id>/static/meta.json`
+    (`last_run_initialisation_time`). GFS's dataset is `ncep_gfs025`, not `gfs_global`.
+    RRFS hourly lands ~9 h after init (its 15-min product ~2.5 h) — see `staleAfterMin`.
+  - **Everything comes back at 1 h, but native steps differ** (docs + fixture, 2026-12-03):
+    RRFS 1 h→84 h · HRRR 1 h→18 h (48 h at 00/06/12/18Z; Open-Meteo fills a 20Z run's
+    18–48 h from the prior synoptic run) · NBM 1 h→36 h, 3 h→192 h, 6 h→264 h, **QPF 6 h
+    past 36 h** · GFS 1 h→120 h, 3 h after · AIGFS 6 h throughout. A coarse step's precip
+    is spread evenly over its hours (runs of equal values) — that is how to re-verify.
 - Windy (embed.windy.com/embed2.html) **allows framing** → embedded directly, no proxy. Three independent panels (`src/components/WindyMaps.jsx`: radar+lightning, wind, waves) sharing a `WindyEmbed` helper. Centered via `lat`/`lon`/`detailLat`/`detailLon`/`zoom`/`overlay` URL params built from the selected-city `location` state; `key={src}` remounts (re-centers) the iframe on city change. Keyless basic embed. Waves overlay only has data over oceans (blank for inland defaults like Tahoe).
 - **NOAA MAG is access-blocked (403)** to non-browser clients → model maps come from Tropical Tidbits (`mslp_pcpn`, `ref_frzn`, `mslp_wind`, `apcpn`; regions `us`/`wus`).
   **NAM is gone** from TT (no runs, dropped from its model menu) and from Open-Meteo

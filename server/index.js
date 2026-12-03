@@ -13,6 +13,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readProvenance } from '../scripts/buildInfo.mjs';
+import { META_IDS, ensembleUrl, levelsUrl, metaUrl, nowcastUrl, suiteUrl } from '../src/lib/modelSuite.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.join(__dirname, '..', 'dist');
@@ -228,6 +229,84 @@ app.get('/api/model', async (req, res) => {
   }
 });
 
+// ---------------------------------------------------------------------------
+// Open-Meteo model data layer — multi-model suite, 15-min nowcast, RRFS
+// pressure levels, ensembles, and per-model run metadata.
+//
+// Why proxied at all (Open-Meteo is CORS-friendly): caching. Every response is
+// held for OM_TTL_MS (10 min — Open-Meteo's fair-use guidance, and none of
+// these models updates faster than hourly), shared across every browser tab and
+// visitor, so the 5-min dashboard refresh doesn't double the upstream load.
+// Not an open proxy: URLs are built here from src/lib/modelSuite.js — the same
+// builders the client documents — and the only free inputs are lat/lon.
+// ---------------------------------------------------------------------------
+const OM_TTL_MS = 10 * 60 * 1000;
+const OM_CACHE_MAX = 300; // entries; ~5 kinds × 60 locations
+const omCache = new Map(); // url -> { ts, promise }
+
+function omFetch(url) {
+  const hit = omCache.get(url);
+  if (hit && Date.now() - hit.ts < OM_TTL_MS) return hit.promise;
+  // Cache the PROMISE so concurrent identical requests share one upstream call.
+  const promise = (async () => {
+    const r = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'application/json' } });
+    const body = await r.json().catch(() => null);
+    if (!r.ok || !body || body.error) {
+      const e = new Error(body?.reason || `Open-Meteo upstream returned ${r.status}`);
+      e.status = r.status === 429 ? 429 : 502;
+      throw e;
+    }
+    return body;
+  })();
+  omCache.delete(url); // re-insert at the end so eviction stays oldest-first
+  omCache.set(url, { ts: Date.now(), promise });
+  promise.catch(() => omCache.delete(url)); // never cache a failure
+  if (omCache.size > OM_CACHE_MAX) omCache.delete(omCache.keys().next().value); // oldest first
+  return promise;
+}
+
+function parseLatLon(req) {
+  const lat = Number(req.query.lat);
+  const lon = Number(req.query.lon);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+  return { lat, lon };
+}
+
+const OM_KINDS = { suite: suiteUrl, nowcast: nowcastUrl, levels: levelsUrl, ensemble: ensembleUrl };
+
+// All model init times in one call: { [metaId]: meta.json | { error } }.
+// Declared before the :kind route so 'meta' never matches it.
+app.get('/api/om/meta', async (_req, res) => {
+  const entries = await Promise.all(
+    META_IDS.map(async (id) => {
+      try {
+        const m = await omFetch(metaUrl(id));
+        // crs_wkt is a multi-KB projection string nobody downstream reads.
+        const { crs_wkt: _drop, ...rest } = m;
+        return [id, rest];
+      } catch (err) {
+        return [id, { error: String(err.message || err) }];
+      }
+    }),
+  );
+  res.set('Cache-Control', 'public, max-age=600');
+  res.json(Object.fromEntries(entries));
+});
+
+app.get('/api/om/:kind', async (req, res) => {
+  const build = OM_KINDS[req.params.kind];
+  if (!build) return res.status(400).json({ error: 'unknown data kind' });
+  const ll = parseLatLon(req);
+  if (!ll) return res.status(400).json({ error: 'lat/lon required' });
+  try {
+    const body = await omFetch(build(ll.lat, ll.lon));
+    res.set('Cache-Control', 'public, max-age=600');
+    res.json(body);
+  } catch (err) {
+    res.status(err.status || 502).json({ error: `open-meteo ${req.params.kind}: ${err.message || err}` });
+  }
+});
+
 // In production (e.g. on Render) this same service also serves the built
 // frontend, so the whole dashboard is one origin/URL. In dev the frontend is
 // served by Vite (5173) and proxies /api here, so this block is inert.
@@ -244,4 +323,5 @@ if (existsSync(distDir)) {
 app.listen(PORT, () => {
   console.log(`[proxy] wx-dashboard listening on http://localhost:${PORT}`);
   console.log(`[proxy] inline image routes: /api/spc-outlook, /api/ndot, /api/model`);
+  console.log(`[proxy] model data (10-min cache): /api/om/{suite,nowcast,levels,ensemble,meta}`);
 });
