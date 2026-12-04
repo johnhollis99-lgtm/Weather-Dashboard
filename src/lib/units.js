@@ -167,6 +167,13 @@ const REGISTRY = {
     imperial: { to: mmToIn, digits: 2, suffix: 'in' },
     metric: { to: id, digits: 1, suffix: 'mm' },
   },
+  // Wave / swell / tide height: internal m. Imperial → ft (1 dp); metric m (1 dp).
+  // Distinct from `height` (100-ft rounding) and `elevation` (whole feet):
+  // a 2.6 ft swell must not print as 0 or 3.
+  waveHeight: {
+    imperial: { to: mToFt, digits: 1, suffix: 'ft' },
+    metric: { to: id, digits: 1, suffix: 'm' },
+  },
   snowDepth: {
     imperial: { to: cmToIn, digits: 1, suffix: 'in' },
     metric: { to: id, digits: 1, suffix: 'cm' },

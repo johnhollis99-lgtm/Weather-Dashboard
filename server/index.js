@@ -14,6 +14,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readProvenance } from '../scripts/buildInfo.mjs';
 import { META_IDS, ensembleUrl, levelsUrl, metaUrl, nowcastUrl, suiteUrl } from '../src/lib/modelSuite.js';
+import { cdecUrl, resortLevelsUrl, resortsUrl } from '../src/lib/mountains.js';
+import { marineUrl, ndbcUrl, parseNdbc, spotWindUrl } from '../src/lib/surf.js';
+import { CDEC_IDS, OBS_STATIONS } from '../src/lib/obsStations.js';
+import { BUOY_IDS } from '../src/lib/surfSpots.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.join(__dirname, '..', 'dist');
@@ -307,6 +311,76 @@ app.get('/api/om/:kind', async (req, res) => {
   }
 });
 
+// ---------------------------------------------------------------------------
+// Mountains + Coast — registry-driven requests (no free inputs at all)
+// ---------------------------------------------------------------------------
+// Each is ONE multi-location Open-Meteo request built from the registries in
+// src/lib/resorts.js and src/lib/surfSpots.js; response index i ↔ registry
+// entry i. Same 10-min cache and in-flight de-duplication as /api/om/:kind.
+const REGISTRY_KINDS = {
+  resorts: () => resortsUrl(),
+  'resort-levels': () => resortLevelsUrl(),
+  marine: () => marineUrl(),
+  'spot-wind': () => spotWindUrl(),
+};
+app.get('/api/om/registry/:kind', async (req, res) => {
+  const build = REGISTRY_KINDS[req.params.kind];
+  if (!build) return res.status(400).json({ error: 'unknown registry kind' });
+  try {
+    const body = await omFetch(build());
+    res.set('Cache-Control', 'public, max-age=600');
+    res.json(body);
+  } catch (err) {
+    res.status(err.status || 502).json({ error: `open-meteo ${req.params.kind}: ${err.message || err}` });
+  }
+});
+
+// Observation feeds that send no CORS header (CDEC snow sensors, NDBC buoys).
+// Station ids come from the registries only — not an open proxy. 10-min cache,
+// failures never cached.
+const OBS_TTL_MS = 10 * 60 * 1000;
+const obsCache = new Map(); // url -> { ts, promise }
+function obsFetch(url, parse) {
+  const hit = obsCache.get(url);
+  if (hit && Date.now() - hit.ts < OBS_TTL_MS) return hit.promise;
+  const promise = (async () => {
+    const r = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(30000) });
+    if (!r.ok) throw new Error(`upstream ${r.status}`);
+    return parse(await r.text());
+  })();
+  obsCache.set(url, { ts: Date.now(), promise });
+  promise.catch(() => obsCache.delete(url));
+  if (obsCache.size > 100) obsCache.delete(obsCache.keys().next().value);
+  return promise;
+}
+const settled = async (p) => {
+  try {
+    return { ok: true, value: await p };
+  } catch (err) {
+    return { ok: false, error: String(err?.message || err) };
+  }
+};
+
+// { [stationId]: { ok, value: rows[] } | { ok:false, error } } — CDEC JSONDataServlet.
+app.get('/api/obs/cdec', async (_req, res) => {
+  // The URL changes with the PST day, so the cache key rolls over by itself.
+  const entries = await Promise.all(
+    CDEC_IDS.map(async (id) => [id, await settled(obsFetch(cdecUrl(id, OBS_STATIONS[id]), (t) => JSON.parse(t)))]),
+  );
+  res.set('Cache-Control', 'public, max-age=600');
+  res.json(Object.fromEntries(entries));
+});
+
+// { [buoyId]: { ok, value: rows[] newest-first (≤ 48) } | { ok:false, error } } — NDBC realtime2.
+// Parsed here: the raw files are ~600 KB each (45 days); the card needs hours.
+app.get('/api/obs/ndbc', async (_req, res) => {
+  const entries = await Promise.all(
+    BUOY_IDS.map(async (id) => [id, await settled(obsFetch(ndbcUrl(id), (t) => parseNdbc(t).slice(0, 48)))]),
+  );
+  res.set('Cache-Control', 'public, max-age=600');
+  res.json(Object.fromEntries(entries));
+});
+
 // In production (e.g. on Render) this same service also serves the built
 // frontend, so the whole dashboard is one origin/URL. In dev the frontend is
 // served by Vite (5173) and proxies /api here, so this block is inert.
@@ -323,5 +397,6 @@ if (existsSync(distDir)) {
 app.listen(PORT, () => {
   console.log(`[proxy] wx-dashboard listening on http://localhost:${PORT}`);
   console.log(`[proxy] inline image routes: /api/spc-outlook, /api/ndot, /api/model`);
-  console.log(`[proxy] model data (10-min cache): /api/om/{suite,nowcast,levels,ensemble,meta}`);
+  console.log(`[proxy] model data (10-min cache): /api/om/{suite,nowcast,levels,ensemble,meta}, /api/om/registry/*`);
+  console.log(`[proxy] observations (10-min cache): /api/obs/{cdec,ndbc}`);
 });

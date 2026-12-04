@@ -65,6 +65,21 @@ link-out only (no embed, no proxy): NDOT 511 (nvroads.com), Zoom Earth
   Tahoe lake level, CA/NV road state): `src/lib/locations.js`
 - Tahoe pass metadata (elevation, grid, chain control, SNOTEL): `src/lib/passes.js` —
   the ONLY place pass elevations live, including the meteogram's snow-level lines.
+- Mountains (`Mountains.jsx`): `src/lib/resorts.js` is the resort registry (base/summit 3DEP elevations
+  with source + NWS grid cell, region, obs station, snow-report/lift link-outs, `WIND_HOLD_MPH`
+  LOW <35 · MOD 35–50 · HIGH >50, derived). `src/lib/obsStations.js` = SNOTEL (AWDB, browser-direct)
+  + CDEC (MHP, YLP; proxied, no CORS) station metadata; Mountain High is model-only. Transforms in
+  `src/lib/mountains.js` (snow totals by model, gust → risk, rain-at-base, off-season, AWDB/CDEC
+  parsers); loader `src/api/mountains.js`. Lifts are LINK-OUT only: the ski-run-scraper JSON was
+  probed 2026-12-03 and its records for our resorts were months stale.
+- Coast (`Coast.jsx`): `src/lib/surfSpots.js` (azimuth, land window, island-shadow arcs, offshore
+  point, NWS SRF zone, buoys in preference order, CO-OPS tide station); `src/lib/surf.js`
+  (Komar–Gaughan × exposure, wind class vs beach, NDBC/CO-OPS parsers); `src/lib/srf.js` (NWS Surf
+  Zone Forecast parser — fail-safe: no recognised height → the NWS words + link, never a number);
+  loader `src/api/coast.js`. **Derived breaking height reads UNSHADOWED offshore swell and applies
+  the shadow once** — never feed it a nearshore model cell or a buoy (both already shadowed).
+  Coast-vs-Mountains order and the
+  50 mi rule: `src/lib/geo.js` (`isCoastal`, `sortByDistance`).
 - Panels: `src/components/*.jsx`; orchestration/state/layout: `src/App.jsx`
 
 ## Proxy routes (server/index.js)
@@ -76,6 +91,10 @@ link-out only (no embed, no proxy): NDOT 511 (nvroads.com), Zoom Earth
   data layer. URLs built server-side from `src/lib/modelSuite.js`; only lat/lon are free
   inputs. Every upstream response cached 10 min (Open-Meteo fair use), in-flight requests
   de-duplicated, failures never cached.
+- `/api/om/registry/{resorts,resort-levels,marine,spot-wind}` — fixed multi-location Open-Meteo
+  calls built from the resort/surf registries (no free inputs), same 10-min cache.
+- `/api/obs/cdec`, `/api/obs/ndbc` — CDEC snow sensors and NDBC realtime2 buoy text (neither sends
+  CORS headers); station lists come from the registries, 10-min cache.
 - (`/api/zoomearth` was deleted 2026-12-03 — Zoom Earth is a link-out panel.)
 
 ## Upstream gotchas (already handled — keep these in mind)

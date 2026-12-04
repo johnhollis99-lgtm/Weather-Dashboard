@@ -1419,3 +1419,70 @@ body.wx-standalone { background: #12161d; color: #e9eff5; }
 @media (prefers-reduced-motion: reduce) {
   .wx-dash .mg-svg * { transition: none !important; animation: none !important; }
 }
+
+/* ==========================================================================
+   Mountains + Coast (Prompt 4). Cards reuse .panel; everything else is local.
+   ========================================================================== */
+.wx-dash .wx-section-summary {
+  flex-basis: 100%;
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--ink-1);
+  font-family: var(--font-data);
+}
+.wx-dash .mtn-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.wx-dash .mtn-chip { font-size: 12px; padding: 3px 10px; border-radius: 999px; }
+.wx-dash .mtn-chip.active { background: var(--accent); color: #05121b; border-color: var(--accent); font-weight: 600; }
+.wx-dash .mtn-bar-note { color: var(--ink-2); font-size: 11px; margin-left: auto; }
+.wx-dash .mtn-warn { color: var(--watch); font-size: 12px; margin: var(--sp-2) 0 0; }
+.wx-dash .mtn-card { height: 100%; }
+.wx-dash .mtn-card .panel-body { display: flex; flex-direction: column; gap: var(--sp-2); font-size: 12.5px; }
+.wx-dash .mtn-head { flex-wrap: wrap; }
+.wx-dash .mtn-region { color: var(--ink-2); font-size: 11px; }
+.wx-dash .mtn-label { color: var(--ink-2); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; }
+.wx-dash .mtn-big { font-family: var(--font-data); font-size: 18px; color: var(--ink-0); }
+.wx-dash .mtn-dim { color: var(--ink-2); font-size: 11.5px; }
+.wx-dash .mtn-asof { color: var(--ink-2); font-size: 11px; white-space: nowrap; }
+.wx-dash .mtn-src { color: var(--ink-2); font-size: 10.5px; margin-top: 2px; }
+.wx-dash .mtn-modelonly { color: var(--watch); font-size: 12px; }
+.wx-dash .mtn-weak { margin: 0 0 0 6px; color: var(--watch); border: 1px solid currentColor; }
+.wx-dash .mtn-table { width: 100%; border-collapse: collapse; font-family: var(--font-data); font-size: 12px; font-variant-numeric: tabular-nums; }
+.wx-dash .mtn-table caption { text-align: left; color: var(--ink-2); font-family: var(--font-body, inherit); font-size: 11px; padding-bottom: 2px; }
+.wx-dash .mtn-table th, .wx-dash .mtn-table td { padding: 3px 4px; border-bottom: 1px solid var(--edge, var(--border)); text-align: right; }
+.wx-dash .mtn-table th[scope="row"] { text-align: left; font-weight: 600; color: var(--ink-0); }
+.wx-dash .mtn-table thead th { color: var(--ink-2); font-weight: 500; font-size: 11px; }
+.wx-dash .mtn-spark { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: var(--sp-2); }
+.wx-dash .mtn-spark .mtn-label { grid-column: 1 / -1; }
+.wx-dash .mtn-spark .spark-line { width: 100%; }
+.wx-dash .mtn-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.wx-dash .mtn-gust svg { flex: 0 0 auto; }
+.wx-dash .mtn-hold { margin: 0 0 0 auto; }
+.wx-dash .mtn-hold-low { color: var(--good); }
+.wx-dash .mtn-hold-mod { color: var(--tier-moderate); }
+.wx-dash .mtn-hold-high { color: var(--tier-high); border-color: var(--tier-high); }
+.wx-dash .mtn-rain { color: var(--watch); background: var(--watch-bg); border-radius: 4px; padding: 4px 6px; }
+.wx-dash .mtn-gridline { font-size: 11px; }
+.wx-dash .mtn-grid { font-family: var(--font-data); padding: 1px 5px; border-radius: 3px; border: 1px solid var(--border); color: var(--ink-1); cursor: help; }
+.wx-dash .mtn-grid-amber { border-color: var(--tier-moderate); color: var(--tier-moderate); }
+.wx-dash .mtn-foot { margin-top: auto; padding-top: var(--sp-1); font-size: 12px; }
+.wx-dash .mtn-links { display: inline-flex; gap: var(--sp-3); }
+.wx-dash .mtn-off .panel-body { gap: var(--sp-1); }
+.wx-dash .mtn-off-line { color: var(--ink-1); }
+.wx-dash .surf-break { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; }
+.wx-dash .surf-break .chip { margin: 0; }
+.wx-dash .surf-wind { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; padding: 2px 6px; border-radius: 3px; border: 1px solid currentColor; margin-left: auto; }
+.wx-dash .surf-wind-glassy, .wx-dash .surf-wind-offshore { color: var(--good); }
+.wx-dash .surf-wind-cross { color: var(--tier-moderate); }
+.wx-dash .surf-wind-onshore { color: var(--tier-high); }
+.wx-dash .surf-tide .spark-line { flex: 1 1 100%; width: 100%; }
+.wx-dash .surf-notes { margin: 0; }
+.wx-dash .surf-heights { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
+.wx-dash .surf-official, .wx-dash .surf-heights .surf-break { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; }
+.wx-dash .surf-raw { font-family: var(--font-body, inherit); font-size: 12px; font-weight: 400; color: var(--ink-1); }
+.wx-dash .surf-official a.mtn-src { color: var(--accent); }
+.wx-dash .cc-aqi { display: inline-flex; align-items: baseline; gap: 4px; margin-top: 6px; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600; text-decoration: none; min-width: 7.5em; }
+.wx-dash .cc-aqi-v { font-family: var(--font-data); font-variant-numeric: tabular-nums; }
+.wx-dash .cc-aqi-empty { background: var(--inset, rgba(255,255,255,0.06)); color: var(--ink-2); }
+@media (max-width: 1400px) and (min-width: 1101px) {
+  .wx-dash #mountains .col-4, .wx-dash #coast .col-4 { grid-column: span 6; }
+}

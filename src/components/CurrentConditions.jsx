@@ -4,7 +4,8 @@ import WindDial from './WindDial.jsx';
 import WindArrow from './WindArrow.jsx';
 import { compass8, displayParts, kmhToMs, localTime } from '../lib/units.js';
 import { useUnits } from '../lib/unitsContext.jsx';
-import { tempFill, textSafeOn } from '../lib/palette.js';
+import { aqiBand, readableOn, tempFill, textSafeOn } from '../lib/palette.js';
+import { nearestHourIndex } from '../lib/diagnostics.js';
 import { seriesAround } from '../lib/series.js';
 
 // The card these values sit on — the reference background for any contrast
@@ -18,7 +19,7 @@ const CARD_BG = '#1a202a';
 // per-quantity registry in units.js, so the header's °F·ft / °C·m toggle
 // governs temperature, wind, pressure AND visibility. (This panel previously
 // hardcoded °F and mph, silently ignoring the toggle.)
-export default function CurrentConditions({ obs, forecast, points, gfs }) {
+export default function CurrentConditions({ obs, forecast, points, gfs, airQuality }) {
   const meta = points?.data;
   const sub = meta ? `${meta.city ?? ''}${meta.state ? ', ' + meta.state : ''}` : '';
   const cond = forecast?.data?.[0];
@@ -26,13 +27,13 @@ export default function CurrentConditions({ obs, forecast, points, gfs }) {
   return (
     <Panel title="Current Conditions" sub={sub} kind="official">
       <ResourceState resource={obs}>
-        {obs?.data && <Body o={obs.data} cond={cond} gfs={gfs} />}
+        {obs?.data && <Body o={obs.data} cond={cond} gfs={gfs} airQuality={airQuality} />}
       </ResourceState>
     </Panel>
   );
 }
 
-function Body({ o, cond, gfs }) {
+function Body({ o, cond, gfs, airQuality }) {
   const { system } = useUnits();
   const km = o.stationDistanceKm;
   const temp = displayParts('temperature', o.temperatureC, system);
@@ -76,6 +77,7 @@ function Body({ o, cond, gfs }) {
             )}
           </div>
           <div className="cc-cond">{o.textDescription || cond?.shortForecast || '—'}</div>
+          <AqiChip airQuality={airQuality} />
         </div>
 
         {/* Circular data gets a dial. Numbers stay as text inside it. */}
@@ -299,5 +301,35 @@ function Row({ k, q, si, system, plain, src, spark, sparkTint, sparkLabel }) {
         )}
       </span>
     </div>
+  );
+}
+
+// AQI chip — the full Air Quality panel lives in "Wind, Snow & Air"; the Now
+// card keeps the one number people look for. Same source (Open-Meteo Air
+// Quality, US AQI, model) and the same EPA/AirNow official category fills as
+// that panel, label color auto-picked for contrast. Fixed-size slot while
+// loading so the card does not shift.
+function AqiChip({ airQuality }) {
+  const d = airQuality?.data;
+  const h = d?.hourly;
+  const i = h?.time?.length ? nearestHourIndex(h.time, d.utc_offset_seconds) : -1;
+  const aqi = i >= 0 ? h.us_aqi?.[i] : null;
+  if (aqi == null) {
+    return (
+      <span className="cc-aqi cc-aqi-empty" title={airQuality?.error ? `Air quality unavailable: ${airQuality.error}` : 'Air quality loading'}>
+        AQI —
+      </span>
+    );
+  }
+  const band = aqiBand(aqi);
+  return (
+    <a
+      className="cc-aqi"
+      href="#details"
+      style={{ background: band.fill, color: readableOn(band.fill) }}
+      title={`US AQI ${Math.round(aqi)} — ${band.label} (Open-Meteo Air Quality, model). Full panel in Wind, Snow & Air.`}
+    >
+      <span className="cc-aqi-k">AQI</span> <span className="cc-aqi-v">{Math.round(aqi)}</span> · {band.short || band.label}
+    </a>
   );
 }

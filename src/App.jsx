@@ -37,6 +37,9 @@ import Roads from './components/Roads.jsx';
 import DiagnosticSoundingPanel from './components/DiagnosticSoundingPanel.jsx';
 import Section from './components/Section.jsx';
 import SpcOutlook from './components/SpcOutlook.jsx';
+import Mountains from './components/Mountains.jsx';
+import Coast from './components/Coast.jsx';
+import { isCoastal } from './lib/geo.js';
 
 const REFRESH_MS = 5 * 60 * 1000; // auto-refresh every 5 minutes
 
@@ -156,6 +159,11 @@ export default function App() {
   const diagError = grid.error || gfs.error;
 
   const { system } = useUnits();
+
+  // Mountains + Coast order by relevance: Coast first within 50 mi of the open
+  // ocean. On a phone-width screen both start collapsed (one-line summary).
+  const coastFirst = useMemo(() => isCoastal(lat, lon), [lat, lon]);
+  const narrow = useMemo(() => typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 600px)').matches, []);
   const sum18 = useMemo(() => summarize18h(gfs.data, grid.data), [gfs.data, grid.data]);
   const hazards = useMemo(() => (diag ? assessHazards(diag, sum18, { system }) : []), [diag, sum18, system]);
   // Parsed once; never filtered (lib/alerts.js rule 1). Banner + The Read share it.
@@ -204,8 +212,8 @@ export default function App() {
       <AlertsBanner alerts={alerts} parsed={parsedAlerts} />
 
       {/* Page order (v2): The Read + Now · Meteogram · Radar + Satellite ·
-          7-day + Diagnostics · Sounding + Model maps · Windy wind/waves · SPC ·
-          Travel. (Mountains/Coast slots in after the 7-day in Prompt 4.) */}
+          7-day + Diagnostics · Mountains/Coast (by relevance) · Wind/Snow/Air ·
+          Sounding + Model maps · Windy wind/waves · SPC · Travel. */}
       <main className="wx-main">
         {/* ── 1. THE READ + NOW ─────────────────────────────────────── */}
         <Section
@@ -226,7 +234,7 @@ export default function App() {
             />
           </div>
           <div className="col-5">
-            <CurrentConditions obs={obs} forecast={forecast} points={points} gfs={gfs} />
+            <CurrentConditions obs={obs} forecast={forecast} points={points} gfs={gfs} airQuality={airQuality} />
           </div>
         </Section>
 
@@ -271,7 +279,7 @@ export default function App() {
           id="outlook"
           title="7-Day &amp; Diagnostics"
           kicker="forecast · derived"
-          note="Official NWS days with model precip timing and ensemble agreement; the thermodynamic parameters The Read is built from; and the detail panels the meteogram does not plot."
+          note="Official NWS days with model precip timing and ensemble agreement; and the thermodynamic parameters The Read is built from."
         >
           <div className="col-7">
             <SevenDay
@@ -285,6 +293,24 @@ export default function App() {
           <div className="col-5">
             <Diagnostics diag={diag} location={location} loading={diagLoading} error={diagError} />
           </div>
+        </Section>
+
+        {/* ── 4b. MOUNTAINS · COAST — directly after the 7-day row ───── */}
+        {(coastFirst ? ['coast', 'mountains'] : ['mountains', 'coast']).map((k) =>
+          k === 'coast' ? (
+            <Coast key="coast" location={location} refreshKey={tick} defaultOpen={!narrow} />
+          ) : (
+            <Mountains key="mountains" location={location} layer={layer} refreshKey={tick} defaultOpen={!narrow} />
+          ),
+        )}
+
+        {/* ── 4c. WIND · SNOW · AIR ─────────────────────────────────── */}
+        <Section
+          id="details"
+          title="Wind, Snow &amp; Air"
+          kicker="models · official"
+          note="The detail panels the meteogram does not plot: wind aloft and transport, the snow layer, and air quality."
+        >
           <div className="col-4">
             <Wind gfs={gfs} grid={grid} diag={diag} />
           </div>
@@ -354,7 +380,8 @@ export default function App() {
           <strong>Sources:</strong> NWS / api.weather.gov · Open-Meteo (RRFS, HRRR, NBM, GFS, AIGFS, GEFS + AIGEFS ensembles, Air Quality, Geocoding) ·
           NOAA/NESDIS/STAR GOES-18 · Zoom Earth (satellite &amp; storms) ·
           Windy.com (radar/wind/waves embeds) · Tropical Tidbits (model maps) · NOAA SPC (convective &amp; fire-weather
-          outlooks) · Caltrans QuickMap · Nevada DOT 511.
+          outlooks) · Caltrans QuickMap · Nevada DOT 511 · NRCS SNOTEL &amp; CA DWR CDEC (snow) · Open-Meteo Marine · NDBC / CDIP
+          buoys · NOAA CO-OPS tides.
         </div>
         {/* Which commit is actually running. Production once sat three commits
             stale with nothing in the UI to say so; this is the one-glance answer.
