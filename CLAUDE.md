@@ -78,6 +78,13 @@ link-out only (no embed, no proxy): NDOT 511 (nvroads.com), Zoom Earth
   Zone Forecast parser — fail-safe: no recognised height → the NWS words + link, never a number);
   loader `src/api/coast.js`. **Derived breaking height reads UNSHADOWED offshore swell and applies
   the shadow once** — never feed it a nearshore model cell or a buoy (both already shadowed).
+  **Card hierarchy:** the NWS SRF height is the headline (captioned "zone-wide"). While it has a number, the
+  derived model shows only a trend. Past the SRF horizon the derived range is calibrated to NWS (× official ÷
+  derived midpoint, P75 of hours, clipped 0.5–3). A derived midpoint under 0.5 ft gets no number, only the
+  exposure note generated from the registry.
+  Period = **peak**: only `dwd_gwam` publishes `swell_wave_peak_period` (MFWAM and GFS-wave return null), so
+  the primary swell is GWAM and the secondary is MFWAM (mean period, flagged). MFWAM's secondary slot swaps
+  between swell systems and its hourly direction sweeps through angles no swell has: never trust a single hour of it.
   Coast-vs-Mountains order and the
   50 mi rule: `src/lib/geo.js` (`isCoastal`, `sortByDistance`).
 - Panels: `src/components/*.jsx`; orchestration/state/layout: `src/App.jsx`

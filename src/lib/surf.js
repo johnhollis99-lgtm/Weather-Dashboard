@@ -5,6 +5,8 @@
 
 import { OFFSHORE_IDS, OFFSHORE_POINTS, SURF_SPOTS } from './surfSpots.js';
 import { roundCoord } from './modelSuite.js';
+import { officialPeak } from './srf.js';
+import { compass8 as dir8 } from './units.js';
 
 const G = 9.81;
 const M_TO_FT = 3.28084;
@@ -141,6 +143,178 @@ export function breakingRange(components, spot) {
 }
 
 // ---------------------------------------------------------------------------
+// Card hierarchy — NWS official is the anchor
+// ---------------------------------------------------------------------------
+// While the NWS Surf Zone Forecast (srf.js) has a number for a period, that
+// number is the headline and the derived model says only WHICH WAY it is
+// heading (trend + sparkline). Past the SRF's last period, the derived range
+// is shown CALIBRATED to NWS: × (official midpoint ÷ derived midpoint) for
+// the latest period both cover, factor clipped to [CALIB_MIN, CALIB_MAX]. Both
+// sides describe the period's upper end: officialPeak (srf.js) for NWS, the
+// CALIB_QUANTILE (P75) of the hourly derived midpoints inside the window for
+// the model — NOT the single peak hour: MFWAM's secondary-swell slot swaps
+// between systems and the hourly interpolation sweeps its direction through
+// angles no swell has (2026-12-05 live: 338° → 5° → 63° → 121° → 179° in four
+// hours), so one hour can spike a sheltered spot for no reason. A quantile
+// ignores spikes and dropouts shorter than a quarter of the window. Past the
+// horizon, each local day's range is the same quantile of its hourly lows/highs.
+// A derived midpoint under CALIB_FLOOR_FT means the model barely sees surf at
+// the spot (Malibu on a W swell): a ratio off that is noise, so no calibration
+// — the card shows the spot's exposure note instead. All constants tunable.
+export const CALIB_MIN = 0.5;
+export const CALIB_MAX = 3;
+export const CALIB_FLOOR_FT = 0.5;
+export const CALIB_QUANTILE = 0.75;
+// Trend: mean derived midpoint over the next TREND_NOW_H hours vs the same
+// span a day later. building ≥ ×TREND_RATIO and +TREND_MIN_FT; fading the
+// mirror; else steady. The whole 72 h under FLAT_FT → 'flat'.
+export const TREND_NOW_H = 12;
+export const TREND_AHEAD_H = 24;
+export const TREND_RATIO = 1.25;
+export const TREND_MIN_FT = 0.5;
+export const FLAT_FT = 0.5;
+// Exposure note: the arc of offshore directions whose exposure is at least
+// NOTE_ARC_FRAC of the spot's best; a swell is "mostly blocked" under
+// NOTE_BLOCKED, "partly blocked" under NOTE_PARTLY.
+export const NOTE_ARC_FRAC = 0.6;
+export const NOTE_BLOCKED = 0.25;
+export const NOTE_PARTLY = 0.6;
+
+/** Hourly derived breaking range over the marine series → [{ t, lowFt, highFt, midFt }]. */
+export function breakSeries(hours, spot) {
+  return (hours || []).map((h) => {
+    const b = breakingRange([h.primary, h.secondary], spot);
+    const lowFt = b.lowFt ?? 0;
+    const highFt = b.highFt ?? 0;
+    return { t: h.t, lowFt, highFt, midFt: (lowFt + highFt) / 2 };
+  });
+}
+
+/** Linear-interpolated quantile q ∈ [0, 1] of finite values; null when empty. */
+export function quantile(values, q) {
+  const xs = (values || []).filter(Number.isFinite).sort((a, b) => a - b);
+  if (!xs.length) return null;
+  const i = (xs.length - 1) * q;
+  const lo = Math.floor(i);
+  return xs[lo] + (xs[Math.min(lo + 1, xs.length - 1)] - xs[lo]) * (i - lo);
+}
+
+const meanMid = (series, t0, t1) => {
+  const xs = series.filter((p) => p.t >= t0 && p.t < t1).map((p) => p.midFt);
+  return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
+};
+
+/** 'building' | 'steady' | 'fading' | 'flat' | null — from the derived series, starting at `now`. */
+export function classifyTrend(series, now) {
+  const H = 3600_000;
+  const t0 = Math.floor(now / H) * H;
+  const win = (series || []).filter((p) => p.t >= t0 && p.t < t0 + 72 * H);
+  if (!win.length) return null;
+  if (Math.max(...win.map((p) => p.highFt)) < FLAT_FT) return 'flat';
+  const a = meanMid(win, t0, t0 + TREND_NOW_H * H);
+  const b = meanMid(win, t0 + TREND_AHEAD_H * H, t0 + (TREND_AHEAD_H + TREND_NOW_H) * H);
+  if (a == null || b == null) return null;
+  if (b >= a * TREND_RATIO && b - a >= TREND_MIN_FT) return 'building';
+  if (b <= a / TREND_RATIO && a - b >= TREND_MIN_FT) return 'fading';
+  return 'steady';
+}
+
+/**
+ * Calibration factor official ÷ derived (midpoints, ft).
+ * @returns {{ ok:true, raw, factor, clipped } | { ok:false, reason:'below-floor'|'no-data' }}
+ */
+export function calibrationFactor(officialMidFt, derivedMidFt) {
+  if (!Number.isFinite(officialMidFt) || !Number.isFinite(derivedMidFt)) return { ok: false, reason: 'no-data' };
+  if (derivedMidFt < CALIB_FLOOR_FT) return { ok: false, reason: 'below-floor' };
+  const raw = officialMidFt / derivedMidFt;
+  const factor = Math.min(CALIB_MAX, Math.max(CALIB_MIN, raw));
+  return { ok: true, raw, factor, clipped: factor !== raw };
+}
+
+/**
+ * Official-anchored outlook for one spot.
+ * @param {Array} series      breakSeries(...)
+ * @param {Array} periods     srfForZone(...).periods — { name, height, window }
+ * @param {number} utcOffsetSec  for local-day bucketing past the horizon
+ * @returns {{
+ *   current: period | null,          the SRF period covering now (else the first upcoming)
+ *   horizon: number | null,          end of the last SRF period that has a number
+ *   calib: { ok, raw, factor, clipped, period, officialMidFt, derivedMidFt } | { ok:false, reason, period? },
+ *   beyond: [{ dayStart, lowFt, highFt }]   local days past the horizon, calibrated if calib.ok, else raw
+ * }}
+ */
+export function surfOutlook({ series, periods, now, utcOffsetSec }) {
+  const H = 3600_000;
+  const numbered = (periods || []).filter((p) => p.height && p.window);
+  const current = numbered.find((p) => p.window.start <= now && now < p.window.end) || numbered.find((p) => p.window.start > now) || null;
+  const horizon = numbered.length ? Math.max(...numbered.map((p) => p.window.end)) : null;
+  const s = series || [];
+  // Latest numbered period that the derived series overlaps by at least one hour.
+  const overlapping = numbered.filter((p) => s.some((q) => q.t >= p.window.start && q.t < p.window.end));
+  const period = overlapping.sort((a, b) => b.window.start - a.window.start)[0] || null;
+  let calib;
+  if (!period) calib = { ok: false, reason: 'no-overlap' };
+  else {
+    const pk = officialPeak(period.height);
+    const officialMidFt = (pk.lo + pk.hi) / 2;
+    const derivedMidFt = quantile(s.filter((q) => q.t >= period.window.start && q.t < period.window.end).map((q) => q.midFt), CALIB_QUANTILE);
+    calib = { ...calibrationFactor(officialMidFt, derivedMidFt), period, officialMidFt, derivedMidFt };
+  }
+  const beyond = [];
+  if (horizon != null) {
+    const off = (utcOffsetSec ?? 0) * 1000;
+    const byDay = new Map();
+    for (const q of s) {
+      if (q.t < horizon || q.t < now) continue;
+      const d = Math.floor((q.t + off) / (24 * H)) * 24 * H - off;
+      if (!byDay.has(d)) byDay.set(d, []);
+      byDay.get(d).push(q);
+    }
+    const k = calib.ok ? calib.factor : 1;
+    for (const [dayStart, qs] of byDay) {
+      if (qs.length < 6) continue; // a sliver of a day is not a day's outlook
+      const lo = quantile(qs.map((q) => q.lowFt), CALIB_QUANTILE);
+      const hi = quantile(qs.map((q) => q.highFt), CALIB_QUANTILE);
+      beyond.push({ dayStart, lowFt: lo * k, highFt: hi * k, rawLowFt: lo, rawHighFt: hi });
+    }
+  }
+  return { current, horizon, calib, beyond };
+}
+
+/** The spot's best-exposed arc of offshore directions → { from, to, best } (degrees). */
+export function exposureArc(spot) {
+  const e = Array.from({ length: 360 }, (_, d) => exposureFactor(d, spot));
+  const max = Math.max(...e);
+  const best = e.indexOf(max);
+  let a = best;
+  let b = best;
+  for (let n = 0; n < 359 && e[(a + 359) % 360] >= NOTE_ARC_FRAC * max; n++) a = (a + 359) % 360;
+  for (let n = 0; n < 359 && e[(b + 1) % 360] >= NOTE_ARC_FRAC * max; n++) b = (b + 1) % 360;
+  return { from: a, to: b, best };
+}
+
+/**
+ * Plain-words exposure note, generated from the registry geometry (never
+ * hand-written per spot): "Needs S–SW swell; NW swell mostly blocked."
+ * A spot's registry `wraps` arc (a point break that the plane-beach formula
+ * undersells) is honoured: a swell from inside it is never called blocked.
+ * @param {number|null} swellDirFrom  the biggest offshore swell's FROM direction now
+ */
+export function exposureNote(spot, swellDirFrom) {
+  const arc = exposureArc(spot);
+  const lo = dir8(arc.from);
+  const hi = dir8(arc.to);
+  const needs = `Needs ${lo === hi ? lo : `${lo}–${hi}`} swell`;
+  if (swellDirFrom == null || !Number.isFinite(swellDirFrom)) return `${needs}.`;
+  const e = exposureFactor(swellDirFrom, spot);
+  const d = dir8(swellDirFrom);
+  if (spot.wraps && inWindow(swellDirFrom, spot.wraps)) return `${needs}; ${d} swell wraps the point — the model undersells it.`;
+  if (e < NOTE_BLOCKED) return `${needs}; ${d} swell mostly blocked.`;
+  if (e < NOTE_PARTLY) return `${needs}; ${d} swell partly blocked.`;
+  return `${needs}; the ${d} swell now is too small to break here.`;
+}
+
+// ---------------------------------------------------------------------------
 // Wind relative to the beach
 // ---------------------------------------------------------------------------
 // Offshore = blowing from land to sea, i.e. FROM the direction opposite the
@@ -171,21 +345,42 @@ export function classifyWind(dirFrom, speedMs, beachAzimuth) {
 const latList = (pts) => pts.map((p) => roundCoord(p.lat)).join(',');
 const lonList = (pts) => pts.map((p) => roundCoord(p.lon)).join(',');
 
+// PERIOD = PEAK period (the spectral peak, what a buoy reports as DPD), not
+// the mean: Komar–Gaughan wants the period of the waves that break, and a
+// mean period is dragged down by the wind-sea tail. Which model publishes it
+// (probed live 2026-12-03 at the socal-outer point, field by field):
+//   swell_wave_peak_period    only dwd_gwam                 (12.2 s; buoys 46219/46047 DPD 11–13 s)
+//   wave_peak_period          only ecmwf_wam / ecmwf_wam025 (TOTAL sea, not a swell partition)
+//   meteofrance_wave (= best_match) · ncep_gfswave025/016   neither field (all null)
+//   secondary_swell_wave_peak_period                        not a valid variable (HTTP 400)
+// So the primary swell is DWD GWAM's swell partition — height, PEAK period and
+// direction from one model. The secondary swell is MeteoFrance MFWAM's (GWAM
+// has no secondary partition); no model publishes its peak period, so it keeps
+// its mean period, flagged periodKind:'mean'. The two partitions can describe
+// overlapping energy — harmless, because breakingRange takes the biggest
+// component and never sums. If GWAM is missing for an hour, MFWAM's primary
+// swell (mean period, flagged) stands in.
+export const MARINE_PEAK_MODEL = 'dwd_gwam';
+export const MARINE_PARTITION_MODEL = 'meteofrance_wave';
 export const MARINE_VARS = [
   'swell_wave_height',
   'swell_wave_period',
+  'swell_wave_peak_period',
   'swell_wave_direction',
   'secondary_swell_wave_height',
   'secondary_swell_wave_period',
   'secondary_swell_wave_direction',
   'sea_surface_temperature',
 ];
+// 5 days: the NWS SRF covers ~2–3 days; the derived outlook runs past it.
+export const MARINE_FORECAST_DAYS = 5;
 
-/** One Marine request for the offshore points, in OFFSHORE_IDS order. */
+/** One Marine request (both models) for the offshore points, in OFFSHORE_IDS order. */
 export function marineUrl(points = OFFSHORE_IDS.map((id) => OFFSHORE_POINTS[id])) {
   return (
     `https://marine-api.open-meteo.com/v1/marine?latitude=${latList(points)}&longitude=${lonList(points)}` +
-    `&hourly=${MARINE_VARS.join(',')}&forecast_days=4&timeformat=unixtime&timezone=America%2FLos_Angeles&cell_selection=sea`
+    `&hourly=${MARINE_VARS.join(',')}&models=${MARINE_PARTITION_MODEL},${MARINE_PEAK_MODEL}` +
+    `&forecast_days=${MARINE_FORECAST_DAYS}&timeformat=unixtime&timezone=America%2FLos_Angeles&cell_selection=sea`
   );
 }
 
@@ -218,23 +413,36 @@ export const ndbcUrl = (buoyId) => `https://www.ndbc.noaa.gov/data/realtime2/${b
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
 /**
- * One location of the Marine response → hourly swell components.
- * hours[i] = { t, primary:{heightM,periodS,dirFrom}, secondary:{…}, sstC }
+ * One location of the two-model Marine response → hourly swell components.
+ * Keys come back suffixed by model (`swell_wave_peak_period_dwd_gwam`); an
+ * unsuffixed key is accepted too (single-model response).
+ * hours[i] = { t, primary:{heightM, periodS, periodKind, meanPeriodS, dirFrom, model}, secondary:{…}, sstC }
+ * periodS is what Komar–Gaughan uses: PEAK where published, else mean (periodKind says which).
  */
 export function normalizeMarine(loc) {
   const h = loc?.hourly;
   if (!h?.time?.length) throw new Error('marine response has no hourly data');
-  const g = (k, i) => num(h[k]?.[i]);
+  const g = (k, model, i) => num((h[`${k}_${model}`] ?? h[k])?.[i]);
+  const P = MARINE_PEAK_MODEL;
+  const F = MARINE_PARTITION_MODEL;
   return {
     cellLat: loc.latitude,
     cellLon: loc.longitude,
     utcOffsetSec: loc.utc_offset_seconds ?? 0,
-    hours: h.time.map((s, i) => ({
-      t: s * 1000,
-      primary: { heightM: g('swell_wave_height', i), periodS: g('swell_wave_period', i), dirFrom: g('swell_wave_direction', i) },
-      secondary: { heightM: g('secondary_swell_wave_height', i), periodS: g('secondary_swell_wave_period', i), dirFrom: g('secondary_swell_wave_direction', i) },
-      sstC: g('sea_surface_temperature', i),
-    })),
+    hours: h.time.map((s, i) => {
+      const gwam = { heightM: g('swell_wave_height', P, i), peak: g('swell_wave_peak_period', P, i), mean: g('swell_wave_period', P, i), dirFrom: g('swell_wave_direction', P, i) };
+      const primary =
+        gwam.heightM != null && gwam.peak != null
+          ? { heightM: gwam.heightM, periodS: gwam.peak, periodKind: 'peak', meanPeriodS: gwam.mean, dirFrom: gwam.dirFrom, model: P }
+          : { heightM: g('swell_wave_height', F, i), periodS: g('swell_wave_period', F, i), periodKind: 'mean', meanPeriodS: g('swell_wave_period', F, i), dirFrom: g('swell_wave_direction', F, i), model: F };
+      const secMean = g('secondary_swell_wave_period', F, i);
+      return {
+        t: s * 1000,
+        primary,
+        secondary: { heightM: g('secondary_swell_wave_height', F, i), periodS: secMean, periodKind: 'mean', meanPeriodS: secMean, dirFrom: g('secondary_swell_wave_direction', F, i), model: F },
+        sstC: g('sea_surface_temperature', F, i),
+      };
+    }),
   };
 }
 

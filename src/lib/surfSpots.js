@@ -35,8 +35,17 @@
 //   applied exactly once, here. (A nearshore model cell inside the Bight is
 //   already partly shadowed by the wave model; shadowing it again double-
 //   counts, and its dominant partition is often local wind-sea, not swell.)
+// wraps — optional [from, to] for a point break that refraction feeds from
+//   beyond its plane-beach exposure; see Ventura. Words only, never numbers.
 // srf — the NWS Surf Zone Forecast (product SRF) office and UGC zone that
-//   covers the spot: the official number, shown beside the derived one.
+//   covers the spot: the official number, the card's HEADLINE. zoneWide: the
+//   zone describes far more coast than this one break (a whole county's
+//   beaches, or a segment shared with the neighbouring zone), so the card
+//   captions the number "zone-wide". As of 2026-12-03 every zone here is:
+//   CAZ043 = all San Diego County beaches; CAZ362 Malibu Coast shares one
+//   segment with CAZ364 Los Angeles County Beaches (Malibu → Long Beach);
+//   CAZ354 = Rincon → Mugu. A segment covering several zones is also
+//   captioned zone-wide whatever this flag says (src/api/coast.js).
 //
 // ---------------------------------------------------------------------------
 // Observations
@@ -81,7 +90,7 @@ export const SURF_SPOTS = [
     ],
     shadowNotes: 'Open to S; W swell gets in through the Catalina–San Clemente gap (262–277°), past distant San Nicolas. Catalina blocks WNW, the northern Channel Islands NW.',
     offshore: 'socal-outer',
-    srf: { office: 'SGX', zone: 'CAZ043', zoneName: 'San Diego County Coastal Areas' },
+    srf: { office: 'SGX', zone: 'CAZ043', zoneName: 'San Diego County Coastal Areas', zoneWide: true },
     buoys: ['46224', '46275'], // Oceanside Offshore (CDIP 045) 5 mi · Red Beach Nearshore (CDIP 264)
     tideStation: { id: '9410230', name: 'La Jolla (Scripps Pier)', distanceMi: 23.8 },
   },
@@ -101,7 +110,7 @@ export const SURF_SPOTS = [
     ],
     shadowNotes: 'Like Oceanside: open S; W swell through the Catalina–San Clemente gap (265–280°); Catalina and the northern islands block WNW–NW.',
     offshore: 'socal-outer',
-    srf: { office: 'SGX', zone: 'CAZ043', zoneName: 'San Diego County Coastal Areas' },
+    srf: { office: 'SGX', zone: 'CAZ043', zoneName: 'San Diego County Coastal Areas', zoneWide: true },
     buoys: ['46274', '46224'], // Leucadia Nearshore (CDIP 262) 6 mi · Oceanside Offshore
     tideStation: { id: '9410230', name: 'La Jolla (Scripps Pier)', distanceMi: 19.9 },
   },
@@ -121,7 +130,7 @@ export const SURF_SPOTS = [
     ],
     shadowNotes: 'A south-swell spot. Point Dume closes everything west of 251°, so W–NW swell never arrives; Santa Catalina blocks SSE.',
     offshore: 'socal-outer',
-    srf: { office: 'LOX', zone: 'CAZ362', zoneName: 'Malibu Coast' },
+    srf: { office: 'LOX', zone: 'CAZ362', zoneName: 'Malibu Coast', zoneWide: true },
     buoys: ['46268', '46221'], // Topanga Nearshore (CDIP 103) 5.8 mi · Santa Monica Bay (CDIP 028)
     tideStation: { id: '9410840', name: 'Santa Monica (Municipal Pier)', distanceMi: 10.4 },
   },
@@ -140,7 +149,7 @@ export const SURF_SPOTS = [
     ],
     shadowNotes: 'Point Dume and the northern Channel Islands close the bay to W–NW (≥ 267°); Catalina blocks S. Best on SW swell (232–266°).',
     offshore: 'socal-outer',
-    srf: { office: 'LOX', zone: 'CAZ364', zoneName: 'Los Angeles County Beaches' },
+    srf: { office: 'LOX', zone: 'CAZ364', zoneName: 'Los Angeles County Beaches', zoneWide: true },
     buoys: ['46268', '46221'],
     tideStation: { id: '9410840', name: 'Santa Monica (Municipal Pier)', distanceMi: 0.2 },
   },
@@ -163,8 +172,15 @@ export const SURF_SPOTS = [
       { by: 'San Miguel', from: 254, to: 256, mi: 60 },
     ],
     shadowNotes: 'The Channel Islands block most of the S–WSW window; W–WNW swell comes down the Santa Barbara Channel (257–280°) and wraps the point — a wrap a plane-beach formula undersells.',
+    // wraps — offshore directions this POINT break gets by refraction around
+    // Point Conception and down the channel, which exposureFactor (plane beach)
+    // scores near 0. Read by exposureNote only (it never changes a number).
+    // 257° = the channel opening (above); 310° = NW. Evidence 2026-12-03: the
+    // model scored 282–300° swell ≤ 0.12 here while NWS LOX forecast Ventura
+    // County Beaches 2–4 ft building to 4–7 ft on a "West swell".
+    wraps: [257, 310],
     offshore: 'socal-outer',
-    srf: { office: 'LOX', zone: 'CAZ354', zoneName: 'Ventura County Beaches' },
+    srf: { office: 'LOX', zone: 'CAZ354', zoneName: 'Ventura County Beaches', zoneWide: true },
     buoys: ['46053', '46025'], // East Santa Barbara 31 mi · Santa Monica Basin 37 mi
     tideStation: { id: '9411270', name: 'Rincon Island', distanceMi: 9.9 },
   },

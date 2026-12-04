@@ -1,6 +1,7 @@
-// NWS Surf Zone Forecast (product code SRF) — the OFFICIAL surf height shown
-// beside the derived one on each surf card. Pure parser; the fetch lives in
-// src/api/coast.js (api.weather.gov is CORS-enabled, browser-direct).
+// NWS Surf Zone Forecast (product code SRF) — the OFFICIAL surf height, the
+// HEADLINE of each surf card (the derived model is trend / calibrated outlook).
+// Pure parser; the fetch lives in src/api/coast.js (api.weather.gov is
+// CORS-enabled, browser-direct).
 //
 // Product shape (LOX / SGX, verified against both on 2026-12-03, fixtures in
 // src/lib/__fixtures__/2026-12-03/srf-*.txt):
@@ -114,6 +115,18 @@ export function parseSrf(text) {
   return { issued: issuedLine?.trim() ?? null, segments };
 }
 
+/**
+ * The period's PEAK official range: a building/increasing/rising trend ends
+ * the period bigger than it starts, so its target range is the peak; otherwise
+ * the main range is. { lo, hi } in feet, or null.
+ */
+export function officialPeak(height) {
+  if (!height) return null;
+  const t = height.trend;
+  if (t && /^(building|increasing|rising)$/.test(t.verb) && t.hi > height.hi) return { lo: t.lo, hi: t.hi };
+  return { lo: height.lo, hi: height.hi };
+}
+
 const TREND = /\b(building|increasing|rising|subsiding|lowering|decreasing|diminishing|dropping)\s+to\s+(\d+)\s+to\s+(\d+)\s+(?:feet|foot|ft)\b/i;
 
 /**
@@ -152,23 +165,85 @@ export function parseSurfHeight(textIn) {
   };
 }
 
-const titleCase = (s) => s.toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
+const titleCase = (s) =>
+  s
+    .toLowerCase()
+    .replace(/^\w/, (c) => c.toUpperCase())
+    .replace(/\b(sun|mon|tues|wednes|thurs|fri|satur)day\b/g, (d) => d[0].toUpperCase() + d.slice(1));
+
+// ---------------------------------------------------------------------------
+// Period time windows
+// ---------------------------------------------------------------------------
+// SRF periods are named, not timed (".THIS AFTERNOON THROUGH FRIDAY...",
+// ".SATURDAY..."). The window is rebuilt from the name and the product's issue
+// time, in the product's own local zone (PST/PDT from the issued line):
+//   TODAY · THIS MORNING · THIS AFTERNOON · REST OF TODAY   start = issue time, end = 18:00 issue day
+//   THIS EVENING · TONIGHT · OVERNIGHT                      start = max(issue, 18:00), end = 06:00 next day
+//   <WEEKDAY>                                               00:00 – 24:00 of its next occurrence (issue day counts)
+//   <WEEKDAY> NIGHT                                         18:00 – 06:00 next day
+//   A THROUGH B                                             start(A) – end(B)
+// Any other name → null (that period then sets no horizon and calibrates nothing).
+const ZONE_OFFSET_H = { PST: -8, PDT: -7, MST: -7, MDT: -6, AKST: -9, AKDT: -8, HST: -10 };
+const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+const WEEKDAYS = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
+const H = 3600_000;
+
+/** "1232 PM PST Thu Dec 3 2026" → { t (UTC ms), offsetH } or null. */
+export function parseIssued(line) {
+  const m = String(line || '').trim().match(/^(\d{1,2})(\d{2}) ([AP])M ([A-Z]{3,4}) \w{3} (\w{3}) (\d{1,2}) (\d{4})$/i);
+  if (!m) return null;
+  const offsetH = ZONE_OFFSET_H[m[4].toUpperCase()];
+  const mon = MONTHS.indexOf(m[5].toUpperCase());
+  if (offsetH == null || mon < 0) return null;
+  const hr = (+m[1] % 12) + (m[3].toUpperCase() === 'P' ? 12 : 0);
+  return { t: Date.UTC(+m[7], mon, +m[6], hr, +m[2]) - offsetH * H, offsetH };
+}
+
+/** One period name → { start, end } (UTC ms), or null when the name is not recognised. */
+export function srfPeriodWindow(name, issuedAt, offsetH) {
+  if (!Number.isFinite(issuedAt) || !Number.isFinite(offsetH)) return null;
+  const local = new Date(issuedAt + offsetH * H); // fields read as UTC = product-local wall clock
+  const day0 = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()) - offsetH * H; // local midnight, UTC ms
+  const wd0 = local.getUTCDay();
+  const dayAt = (k, hour) => day0 + k * 24 * H + hour * H;
+  const tok = (s) => {
+    const t = s.trim().toUpperCase();
+    if (/^(TODAY|THIS MORNING|THIS AFTERNOON|REST OF TODAY)$/.test(t)) return { start: issuedAt, end: dayAt(0, 18) };
+    if (/^(THIS EVENING|TONIGHT|OVERNIGHT)$/.test(t)) return { start: Math.max(issuedAt, dayAt(0, 18)), end: dayAt(1, 6) };
+    const m = t.match(/^([A-Z]+DAY)( NIGHT)?$/);
+    const w = m ? WEEKDAYS.indexOf(m[1]) : -1;
+    if (w < 0) return null;
+    const k = (w - wd0 + 7) % 7;
+    return m[2] ? { start: dayAt(k, 18), end: dayAt(k + 1, 6) } : { start: Math.max(issuedAt, dayAt(k, 0)), end: dayAt(k + 1, 0) };
+  };
+  const parts = String(name || '').split(/\s+THROUGH\s+/i);
+  if (parts.length > 2) return null;
+  const a = tok(parts[0]);
+  const b = parts.length === 2 ? tok(parts[1]) : a;
+  if (!a || !b || !(b.end > a.start)) return null;
+  return { start: a.start, end: b.end };
+}
 
 /**
- * The official surf forecast for one zone: its first two periods (NWS's own
- * period names — "today" and the next). Never throws.
- * @returns {{ found:false } | { found:true, names, headlines, periods:[{ name, text, height }] }}
+ * The official surf forecast for one zone: every period, NWS's own period
+ * names, each with its rebuilt time window. Never throws.
+ * @param {object} [opts] { issuedAt } — overrides the issued line's time (the
+ *   API's issuanceTime); the local zone still comes from the issued line.
+ * @returns {{ found:false } | { found:true, zones, names, headlines, periods:[{ name, text, height, window }] }}
  */
-export function srfForZone(parsed, zone) {
+export function srfForZone(parsed, zone, { issuedAt } = {}) {
   const seg = parsed?.segments?.find((s) => s.zones.includes(zone));
   if (!seg) return { found: false };
+  const iss = parseIssued(parsed.issued);
+  const t0 = Number.isFinite(issuedAt) ? issuedAt : iss?.t;
   return {
     found: true,
+    zones: seg.zones,
     names: seg.names,
     headlines: seg.headlines,
-    periods: seg.periods.slice(0, 2).map((p) => {
+    periods: seg.periods.map((p) => {
       const text = p.fields['Surf Height'] ?? null;
-      return { name: titleCase(p.name), text, height: text ? parseSurfHeight(text) : null };
+      return { name: titleCase(p.name), text, height: text ? parseSurfHeight(text) : null, window: iss ? srfPeriodWindow(p.name, t0, iss.offsetH) : null };
     }),
   };
 }

@@ -212,3 +212,184 @@ describe('tides', () => {
     expect(() => parseTideEvents({ error: { message: 'No Predictions data was found.' } })).toThrow(/No Predictions/);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Card hierarchy: peak period, calibration, trend, exposure note
+// ---------------------------------------------------------------------------
+import {
+  CALIB_FLOOR_FT,
+  CALIB_MAX,
+  CALIB_MIN,
+  breakSeries,
+  calibrationFactor,
+  classifyTrend,
+  exposureArc,
+  exposureNote,
+  marineUrl,
+  normalizeMarine,
+  quantile,
+  surfOutlook,
+} from './surf.js';
+
+const HR = 3600_000;
+const T0 = Date.UTC(2026, 11, 4, 0); // Thu 4 PM PST
+const ser = (mids) => mids.map((m, i) => ({ t: T0 + i * HR, lowFt: m * 0.85, highFt: m * 1.15, midFt: m }));
+
+describe('marine request + normalizer (peak period)', () => {
+  it('asks both models for the peak-period field', () => {
+    const u = marineUrl();
+    expect(u).toContain('swell_wave_peak_period');
+    expect(u).toContain('models=meteofrance_wave,dwd_gwam');
+    expect(u).toContain('forecast_days=5');
+  });
+  const loc = (gwamPeak) => ({
+    latitude: 33.04,
+    longitude: -120.54,
+    utc_offset_seconds: -28800,
+    hourly: {
+      time: [T0 / 1000],
+      swell_wave_height_dwd_gwam: [2.0],
+      swell_wave_period_dwd_gwam: [11.1],
+      swell_wave_peak_period_dwd_gwam: [gwamPeak],
+      swell_wave_direction_dwd_gwam: [294],
+      swell_wave_height_meteofrance_wave: [1.64],
+      swell_wave_period_meteofrance_wave: [9.85],
+      swell_wave_direction_meteofrance_wave: [284],
+      secondary_swell_wave_height_meteofrance_wave: [0.88],
+      secondary_swell_wave_period_meteofrance_wave: [11.7],
+      secondary_swell_wave_direction_meteofrance_wave: [317],
+      sea_surface_temperature_meteofrance_wave: [18.6],
+    },
+  });
+  it('primary = GWAM swell with its PEAK period; secondary = MFWAM, mean period, flagged', () => {
+    const h = normalizeMarine(loc(12.2)).hours[0];
+    expect(h.primary).toEqual({ heightM: 2.0, periodS: 12.2, periodKind: 'peak', meanPeriodS: 11.1, dirFrom: 294, model: 'dwd_gwam' });
+    expect(h.secondary).toMatchObject({ heightM: 0.88, periodS: 11.7, periodKind: 'mean', model: 'meteofrance_wave' });
+    expect(h.sstC).toBe(18.6);
+  });
+  it('GWAM missing → MFWAM primary stands in, flagged mean', () => {
+    const h = normalizeMarine(loc(null)).hours[0];
+    expect(h.primary).toMatchObject({ heightM: 1.64, periodS: 9.85, periodKind: 'mean', dirFrom: 284, model: 'meteofrance_wave' });
+  });
+});
+
+describe('calibration factor = official midpoint ÷ derived midpoint', () => {
+  it('plain ratio inside the clip band', () => {
+    expect(calibrationFactor(4, 2)).toEqual({ ok: true, raw: 2, factor: 2, clipped: false });
+    expect(calibrationFactor(3, 4)).toEqual({ ok: true, raw: 0.75, factor: 0.75, clipped: false });
+  });
+  it(`clipped to ${CALIB_MIN}–${CALIB_MAX}`, () => {
+    expect(calibrationFactor(5.5, 1)).toEqual({ ok: true, raw: 5.5, factor: CALIB_MAX, clipped: true });
+    expect(calibrationFactor(1, 4)).toEqual({ ok: true, raw: 0.25, factor: CALIB_MIN, clipped: true });
+    expect(calibrationFactor(0, 2).factor).toBe(CALIB_MIN); // NWS "flat"
+  });
+  it(`no calibration when the derived midpoint is under ${CALIB_FLOOR_FT} ft`, () => {
+    expect(calibrationFactor(4, 0.49)).toEqual({ ok: false, reason: 'below-floor' });
+    expect(calibrationFactor(4, 0).ok).toBe(false);
+    expect(calibrationFactor(4, CALIB_FLOOR_FT).ok).toBe(true); // the floor itself calibrates
+    expect(calibrationFactor(NaN, 2)).toEqual({ ok: false, reason: 'no-data' });
+  });
+});
+
+describe('trend from the derived series', () => {
+  it('building / fading / steady compare the next 12 h with the same 12 h a day later', () => {
+    expect(classifyTrend(ser([...Array(24).fill(2), ...Array(48).fill(4)]), T0)).toBe('building');
+    expect(classifyTrend(ser([...Array(24).fill(4), ...Array(48).fill(2)]), T0)).toBe('fading');
+    expect(classifyTrend(ser(Array(72).fill(3)), T0)).toBe('steady');
+    expect(classifyTrend(ser([...Array(24).fill(3), ...Array(48).fill(3.5)]), T0)).toBe('steady'); // +17 % is not building
+  });
+  it('small absolute changes are steady even when the ratio is big', () => {
+    expect(classifyTrend(ser([...Array(24).fill(0.5), ...Array(48).fill(0.9)]), T0)).toBe('steady');
+  });
+  it('flat when the whole 72 h stays under the flat threshold; null with no data', () => {
+    expect(classifyTrend(ser(Array(72).fill(0.2)), T0)).toBe('flat');
+    expect(classifyTrend([], T0)).toBeNull();
+  });
+});
+
+describe('surfOutlook — NWS official anchors, derived calibrated past the horizon', () => {
+  const periods = [
+    { name: 'Today', height: { lo: 2, hi: 4, setsFt: null, trend: { verb: 'building', lo: 4, hi: 7 } }, window: { start: T0 - 4 * HR, end: T0 + 32 * HR } },
+    { name: 'Saturday', height: { lo: 4, hi: 6, setsFt: null, trend: null }, window: { start: T0 + 32 * HR, end: T0 + 56 * HR } },
+    { name: 'Extended', height: null, window: null },
+  ];
+  it('current period, horizon, calibration against the LATEST overlapping period, calibrated days past it', () => {
+    const o = surfOutlook({ series: ser(Array(120).fill(2.5)), periods, now: T0, utcOffsetSec: -8 * 3600 });
+    expect(o.current.name).toBe('Today');
+    expect(o.horizon).toBe(T0 + 56 * HR);
+    expect(o.calib.period.name).toBe('Saturday');
+    expect(o.calib.officialMidFt).toBe(5);
+    expect(o.calib.derivedMidFt).toBe(2.5);
+    expect(o.calib.factor).toBe(2);
+    expect(o.beyond.length).toBeGreaterThan(0);
+    for (const d of o.beyond) {
+      expect(d.dayStart + 24 * HR).toBeGreaterThan(o.horizon);
+      expect(d.highFt).toBeCloseTo(2.5 * 1.15 * 2);
+      expect(d.rawHighFt).toBeCloseTo(2.5 * 1.15);
+    }
+  });
+  it('a 3-hour spike (a swept partition direction) does not drive the calibration', () => {
+    const mids = Array(120).fill(2);
+    for (const i of [40, 41, 42]) mids[i] = 9; // inside Saturday (32–56 h)
+    const o = surfOutlook({ series: ser(mids), periods, now: T0, utcOffsetSec: -8 * 3600 });
+    expect(o.calib.derivedMidFt).toBe(2);
+    expect(o.calib.factor).toBe(2.5);
+  });
+  it('a building period is compared at its peak (the trend target)', () => {
+    const o = surfOutlook({ series: ser(Array(40).fill(2)), periods: periods.slice(0, 1), now: T0, utcOffsetSec: -8 * 3600 });
+    expect(o.calib.officialMidFt).toBe(5.5); // 4 to 7
+  });
+  it('derived barely sees surf → below-floor, beyond days left uncalibrated', () => {
+    const o = surfOutlook({ series: ser(Array(120).fill(0.1)), periods, now: T0, utcOffsetSec: -8 * 3600 });
+    expect(o.calib).toMatchObject({ ok: false, reason: 'below-floor' });
+    expect(o.beyond.every((d) => d.highFt === d.rawHighFt)).toBe(true);
+  });
+  it('no numbered period → no horizon, nothing past it', () => {
+    const o = surfOutlook({ series: ser(Array(72).fill(2)), periods: [periods[2]], now: T0, utcOffsetSec: 0 });
+    expect(o).toMatchObject({ current: null, horizon: null, beyond: [] });
+    expect(o.calib.ok).toBe(false);
+  });
+});
+
+describe('quantile', () => {
+  it('interpolates; ignores non-finite; null when empty', () => {
+    expect(quantile([1, 2, 3, 4, 5], 0.75)).toBe(4);
+    expect(quantile([0, 10], 0.75)).toBe(7.5);
+    expect(quantile([3, NaN, null], 0.5)).toBe(3);
+    expect(quantile([], 0.75)).toBeNull();
+  });
+});
+
+describe('exposure note — generated from the registry geometry', () => {
+  it('Ventura: a swell inside the registry wrap arc is never called blocked', () => {
+    const v = spotById('ventura');
+    expect(v.wraps).toBeTruthy();
+    expect(exposureNote(v, 294)).toMatch(/NW swell wraps the point — the model undersells it.$/);
+    expect(exposureNote(v, 330)).toMatch(/swell mostly blocked.$/); // outside the wrap arc
+  });
+  it('Malibu: needs S–SW; a W or NW swell is mostly blocked', () => {
+    const m = spotById('malibu');
+    expect(exposureNote(m, 280)).toBe('Needs S–SW swell; W swell mostly blocked.');
+    expect(exposureNote(m, 294)).toBe('Needs S–SW swell; NW swell mostly blocked.');
+    expect(exposureNote(m, null)).toBe('Needs S–SW swell.');
+  });
+  it('every spot’s best arc contains its best direction and sits inside or near its land window', () => {
+    for (const s of SURF_SPOTS) {
+      const a = exposureArc(s);
+      expect(inWindow(a.best, [a.from, a.to]), s.id).toBe(true);
+      expect(beyondWindow(a.best, s.swellWindow), s.id).toBe(0);
+    }
+  });
+  it('an open swell direction is not called blocked', () => {
+    expect(exposureNote(spotById('oceanside'), 225)).toMatch(/too small to break here/);
+  });
+});
+
+describe('breakSeries', () => {
+  it('low/high/mid per hour; no swell → zeros', () => {
+    const s = breakSeries([{ t: T0, primary: { heightM: 2, periodS: 12, dirFrom: 230 }, secondary: {} }, { t: T0 + HR, primary: {}, secondary: {} }], spotById('oceanside'));
+    expect(s[0].highFt).toBeGreaterThan(s[0].lowFt);
+    expect(s[0].midFt).toBeCloseTo((s[0].lowFt + s[0].highFt) / 2);
+    expect(s[1]).toEqual({ t: T0 + HR, lowFt: 0, highFt: 0, midFt: 0 });
+  });
+});

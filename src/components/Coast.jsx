@@ -4,16 +4,20 @@ import Sparkline from './Sparkline.jsx';
 import WindArrow from './WindArrow.jsx';
 import { loadCoast } from '../api/coast.js';
 import { sortByDistance } from '../lib/geo.js';
-import { GLASSY_MPH, OFFSHORE_MAX_DEG, ONSHORE_MIN_DEG, SPREAD_DEG, EDGE_SOFT_DEG } from '../lib/surf.js';
+import { CALIB_MAX, CALIB_MIN, GLASSY_MPH, MARINE_PEAK_MODEL, OFFSHORE_MAX_DEG, ONSHORE_MIN_DEG, SPREAD_DEG, EDGE_SOFT_DEG } from '../lib/surf.js';
 import { clockDay } from '../lib/localClock.js';
+import { officialPeak } from '../lib/srf.js';
 import { compass8, display, displayParts, toDisplay } from '../lib/units.js';
 import { useUnits } from '../lib/unitsContext.jsx';
 
 // COAST — one surf card per spot (src/lib/surfSpots.js), nearest first.
-// The OFFICIAL NWS Surf Zone Forecast height beside a DERIVED breaking-height
-// range (Komar–Gaughan on unshadowed offshore swell × the spot's exposure),
-// the nearest live buoy (NDBC / CDIP, observation only), RRFS wind classified
-// against the beach, and CO-OPS tides.
+// HEADLINE = the OFFICIAL NWS Surf Zone Forecast height for the periods it
+// covers. The DERIVED model (Komar–Gaughan on unshadowed offshore swell, peak
+// period, × the spot's exposure) gives only a trend + sparkline there, and a
+// range CALIBRATED to NWS past the SRF horizon (surfOutlook, src/lib/surf.js).
+// Where the model barely sees surf, the spot's exposure note replaces "flat".
+// Plus the nearest live buoy (observation only), RRFS wind classified against
+// the beach, and CO-OPS tides.
 
 const M_TO_FT = 3.28084;
 // Breaking range: whole units from 1 up (it is an estimate), one decimal below.
@@ -59,7 +63,7 @@ export default function Coast({ location, refreshKey, defaultOpen, sectionId = '
       id={sectionId}
       title="Coast"
       kicker="surf · observed · models · derived"
-      note="Official surf height from the NWS Surf Zone Forecast (LOX / SGX). Derived breaking height: Komar–Gaughan on unshadowed offshore swell (Open-Meteo Marine), × the spot's exposure (headlands, Channel Islands shadow, refraction) — applied once. Buoy = live observation, not an input. Wind from RRFS; tides from NOAA CO-OPS predictions."
+      note="Headline: NWS Surf Zone Forecast (LOX / SGX), official. Derived: Komar–Gaughan on unshadowed offshore swell (Open-Meteo Marine, DWD GWAM peak period), × the spot's exposure (headlands, Channel Islands shadow, refraction) — trend only while NWS has a number, calibrated to NWS beyond its horizon. Buoy = live observation, not an input. Wind from RRFS; tides from NOAA CO-OPS predictions."
       collapsible
       defaultOpen={defaultOpen}
       summary={summary}
@@ -98,7 +102,9 @@ function Swell({ label, s, system }) {
     <tr>
       <th scope="row">{label}</th>
       <td>{wh(s.heightM, system)}</td>
-      <td>{s.periodS == null ? '—' : `${Math.round(s.periodS)} s`}</td>
+      <td title={s.periodKind === 'peak' ? `peak period (${s.model}); mean ${s.meanPeriodS ?? '—'} s` : `mean period (${s.model}) — no peak period published`}>
+        {s.periodS == null ? '—' : `${Math.round(s.periodS)} s ${s.periodKind === 'peak' ? 'pk' : 'mean'}`}
+      </td>
       <td title={`${Math.round(s.dirFrom)}°`}>{compass8(s.dirFrom)}</td>
     </tr>
   );
@@ -120,13 +126,10 @@ function SpotCard({ c, system, now }) {
       </div>
       <div className="panel-body">
         <div className="surf-heights">
-          <Official srf={c.srf} system={system} off={off} now={now} />
-          <div className="surf-break" title={breakTip(b, sp)}>
-            <span className="mtn-label">Breaking height</span>
-            <strong className="mtn-big">{b?.lowFt == null ? '—' : b.flat ? 'flat' : brkRange(b, system)}</strong>
-            <span className="chip chip-derived">derived</span>
-          </div>
+          <Official srf={c.srf} current={c.outlook?.current} system={system} off={off} now={now} />
+          <Derived c={c} system={system} />
         </div>
+        <Beyond c={c} system={system} />
         <table className="mtn-table surf-table">
           <caption>
             Offshore swell — unshadowed, {c.offshore ? `${c.offshore.name} (${c.offshore.cellLat.toFixed(2)}°, ${c.offshore.cellLon.toFixed(2)}°)` : 'Open-Meteo Marine'}
@@ -140,12 +143,12 @@ function SpotCard({ c, system, now }) {
             </tr>
           </thead>
           <tbody>
-            <Swell label="Primary" s={c.swell?.primary} system={system} />
+            <Swell label={c.swell?.primary?.model === MARINE_PEAK_MODEL ? 'Swell' : 'Primary'} s={c.swell?.primary} system={system} />
             <Swell label="Secondary" s={c.swell?.secondary} system={system} />
           </tbody>
         </table>
         <div className="mtn-spark">
-          <span className="mtn-label">Derived breaking height, next 72 h</span>
+          <span className="mtn-label">Derived breaking height, next 72 h (shape)</span>
           <Sparkline values={c.breakSpark} label="Derived breaking height, next 72 hours" height={26} />
         </div>
 
@@ -197,9 +200,9 @@ function SpotCard({ c, system, now }) {
   );
 }
 
-// NWS official: the zone's first two periods, NWS's own period names. A number
-// only when the parser recognised the text's start; otherwise the NWS words
-// verbatim, and the product link always.
+// NWS official: the period covering now is the headline, later periods below
+// it, NWS's own period names. A number only when the parser recognised the
+// text's start; otherwise the NWS words verbatim, and the product link always.
 const ftRange = (lo, hi, system) => {
   const u = displayParts('waveHeight', 1, system).unit;
   const cv = (ft) => {
@@ -216,7 +219,76 @@ function officialText(h, system) {
   return t;
 }
 
-function Official({ srf, system, off, now }) {
+const TREND_ARROW = { building: '↗', steady: '→', fading: '↘' };
+
+// Derived half of the heights row. While NWS has a number: trend only (no ft).
+// Without an official number: the derived range. Exposure note replaces "flat".
+function Derived({ c, system }) {
+  const b = c.breaking;
+  const tip = breakTip(b, c.spot);
+  if (c.exposureNote) {
+    return (
+      <div className="surf-break" title={tip}>
+        <span className="mtn-label">Derived</span>
+        <span className="surf-note">{c.exposureNote}</span>
+        <span className="chip chip-derived">derived</span>
+        {(c.trend === 'building' || c.trend === 'fading') && (
+          <span className="mtn-src">
+            {TREND_ARROW[c.trend]} {c.trend} next 24 h
+          </span>
+        )}
+      </div>
+    );
+  }
+  if (c.outlook) {
+    return (
+      <div className="surf-break" title={tip}>
+        <span className="mtn-label">Derived trend</span>
+        <strong className="mtn-big">
+          {c.trend ? (
+            <>
+              <span aria-hidden="true">{TREND_ARROW[c.trend]}</span> {c.trend}
+            </>
+          ) : (
+            '—'
+          )}
+        </strong>
+        <span className="chip chip-derived">derived</span>
+      </div>
+    );
+  }
+  return (
+    <div className="surf-break" title={tip}>
+      <span className="mtn-label">Breaking height</span>
+      <strong className="mtn-big">{b?.lowFt == null ? '—' : brkRange(b, system)}</strong>
+      <span className="chip chip-derived">derived</span>
+      {c.trend && TREND_ARROW[c.trend] && <span className="mtn-src">{TREND_ARROW[c.trend]} {c.trend}</span>}
+    </div>
+  );
+}
+
+const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const dayName = (t, offSec) => WD[new Date(t + offSec * 1000).getUTCDay()];
+
+// Past the SRF horizon: derived, calibrated to NWS (or the reason it is not).
+function Beyond({ c, system }) {
+  const o = c.outlook;
+  if (!o?.beyond?.length) return null;
+  const k = o.calib;
+  if (!k.ok && k.reason === 'below-floor') return null; // the exposure note already stands in
+  const days = o.beyond.map((d) => `${dayName(d.dayStart, c.utcOffsetSec)} ${brkRange(d, system)}`).join(' · ');
+  const tip = k.ok
+    ? `Derived × ${k.factor.toFixed(2)}${k.clipped ? ` (raw ${k.raw.toFixed(2)}, clipped to ${CALIB_MIN}–${CALIB_MAX})` : ''}: NWS ${k.period.name} midpoint ${k.officialMidFt.toFixed(1)} ft (its peak range) ÷ derived midpoint ${k.derivedMidFt.toFixed(1)} ft (upper quartile of that period's hours). Each day shown: upper quartile of its hours.`
+    : 'No NWS period overlaps the model series, so this is the raw derived range.';
+  return (
+    <div className="mtn-row surf-beyond" title={tip}>
+      <span className="mtn-label">Past NWS horizon</span> <strong>{days}</strong>{' '}
+      <span className="chip chip-derived">{k.ok ? 'derived, calibrated to NWS' : 'derived'}</span>
+    </div>
+  );
+}
+
+function Official({ srf, current, system, off, now }) {
   if (!srf) return null;
   const link = srf.pageUrl && (
     <a className="mtn-src" href={srf.pageUrl} target="_blank" rel="noreferrer">
@@ -232,20 +304,27 @@ function Official({ srf, system, off, now }) {
       </div>
     );
   }
-  const [p0, p1] = srf.periods;
+  const p0 = current ?? srf.periods[0];
+  const rest = srf.periods.filter((p) => p !== p0 && (!p.window || !p0?.window || p.window.start >= p0.window.start));
+  const names = srf.names?.join(' + ') || srf.zoneName;
   return (
     <div className="surf-official" title={srf.periods.map((p) => `${p.name}: ${p.text ?? '—'}`).join('\n')}>
       <span className="mtn-label">{p0?.name ?? 'NWS surf'}</span>
       <strong className="mtn-big">{officialText(p0?.height, system) ?? <span className="surf-raw">{p0?.text ?? '—'}</span>}</strong>
       <span className="chip chip-official">NWS official</span>
-      {p0?.height?.setsFt != null && <span className="mtn-src">sets to {ftRange(p0.height.setsFt, p0.height.setsFt, system)}</span>}
-      {p1 && (
-        <span className="mtn-src">
-          {p1.name}: {officialText(p1.height, system) ?? p1.text ?? '—'}
+      {srf.zoneWide && (
+        <span className="mtn-src surf-zonewide" title={`One NWS number for all of: ${names}, not this break alone.`}>
+          zone-wide · {names}
         </span>
       )}
+      {p0?.height?.setsFt != null && <span className="mtn-src">sets to {ftRange(p0.height.setsFt, p0.height.setsFt, system)}</span>}
+      {rest.map((p) => (
+        <span className="mtn-src" key={p.name}>
+          {p.name}: {officialText(p.height, system) ?? p.text ?? '—'}
+        </span>
+      ))}
       <span className="mtn-src">
-        {srf.zoneName} · issued {Number.isFinite(srf.issuedAt) ? clockDay(srf.issuedAt, off, now, { short: true }) : srf.issued} · {link}
+        issued {Number.isFinite(srf.issuedAt) ? clockDay(srf.issuedAt, off, now, { short: true }) : srf.issued} · {link}
       </span>
     </div>
   );
@@ -264,10 +343,20 @@ function breakTip(b, sp) {
 function coastSummary(state, cards, system) {
   if (state.error) return 'Unavailable';
   if (!state.data) return 'Loading…';
-  const best = cards.filter((c) => c.breaking?.highFt != null).sort((a, b) => b.breaking.highFt - a.breaking.highFt)[0];
+  // Official number where NWS has one (the headline), else the derived range.
+  const headline = (c) => {
+    const h = c.outlook?.current?.height;
+    if (h) return { hi: officialPeak(h).hi, text: `${officialText(h, system)} NWS` };
+    if (c.breaking?.highFt != null && !c.exposureNote) return { hi: c.breaking.highFt, text: `${brkRange(c.breaking, system)} derived` };
+    return null;
+  };
   const near = cards[0];
+  const best = cards.map((c) => ({ c, h: headline(c) })).filter((x) => x.h).sort((a, b) => b.h.hi - a.h.hi)[0];
   const parts = [];
-  if (near) parts.push(`Nearest ${near.spot.name}${near.breaking?.highFt != null ? ` ${brkRange(near.breaking, system)}` : ''}${near.wind?.cls ? `, ${near.wind.cls}` : ''}`);
-  if (best && best !== near) parts.push(`biggest: ${best.spot.name} ${brkRange(best.breaking, system)}`);
+  if (near) {
+    const h = headline(near);
+    parts.push(`Nearest ${near.spot.name}${h ? ` ${h.text}` : ''}${near.trend && TREND_ARROW[near.trend] ? ` ${TREND_ARROW[near.trend]}` : ''}${near.wind?.cls ? `, ${near.wind.cls}` : ''}`);
+  }
+  if (best && best.c !== near) parts.push(`biggest: ${best.c.spot.name} ${best.h.text}`);
   return parts.join(' · ');
 }

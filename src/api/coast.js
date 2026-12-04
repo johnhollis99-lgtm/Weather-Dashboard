@@ -3,17 +3,23 @@
 // Forecast (api.weather.gov) are CORS-enabled and fetched from the browser.
 // Every piece settles independently.
 //
+// HIERARCHY: the NWS Surf Zone Forecast is the headline for the periods it
+// covers; the derived model gives only the trend there, and a calibrated
+// range past the SRF horizon (surfOutlook in src/lib/surf.js).
 // What drives the DERIVED breaking height: Open-Meteo Marine swell at the
-// spot's OFFSHORE point (unshadowed open ocean), × the spot's exposure (land
-// window, island shadow, refraction) — the shadow applied exactly once. The
-// buoy is an observation only: it sits inside the shadow already, so it never
-// feeds the derived number.
+// spot's OFFSHORE point (unshadowed open ocean; PEAK period — see MARINE_VARS),
+// × the spot's exposure (land window, island shadow, refraction) — the shadow
+// applied exactly once. The buoy is an observation only: it sits inside the
+// shadow already, so it never feeds the derived number.
 
 import { OFFSHORE_IDS, OFFSHORE_POINTS, SRF_OFFICES, SURF_SPOTS } from '../lib/surfSpots.js';
 import { SRF_LIST_URL, SRF_PAGE_URL, SRF_PRODUCT_URL, parseSrf, srfForZone } from '../lib/srf.js';
 import {
+  breakSeries,
   breakingRange,
+  classifyTrend,
   classifyWind,
+  exposureNote,
   hourAt,
   nextTides,
   normalizeMarine,
@@ -21,6 +27,7 @@ import {
   parseTideCurve,
   parseTideEvents,
   pickBuoy,
+  surfOutlook,
   tideUrl,
   windowed,
 } from '../lib/surf.js';
@@ -65,21 +72,41 @@ export function spotCard({ spot, marine, wind, buoyRows, tideEvents, tideCurve, 
   const cur = marine ? hourAt(marine.hours, now) : null;
   const comps = cur ? [cur.primary, cur.secondary] : [];
   const w = wind ? hourAt(wind, now) : null;
+  const utcOffsetSec = marine?.utcOffsetSec ?? -8 * 3600; // marine is requested in America/Los_Angeles
+  const series = marine ? breakSeries(marine.hours, spot) : null;
+  const officialNow = srf?.found && srf.periods?.some((p) => p.height);
+  const outlook = series && officialNow ? surfOutlook({ series, periods: srf.periods, now, utcOffsetSec }) : null;
+  const trend = series ? classifyTrend(series, now) : null;
+  // The biggest offshore swell right now (raw height, before exposure) — what the exposure note talks about.
+  const big = comps.filter((c) => c?.heightM != null && c.dirFrom != null).sort((a, b) => b.heightM - a.heightM)[0];
+  const breaking = cur ? breakingRange(comps, spot) : null;
+  const flatNow = breaking?.flat || trend === 'flat';
   return {
     spot,
     offshore: marine ? { ...OFFSHORE_POINTS[spot.offshore], cellLat: marine.cellLat, cellLon: marine.cellLon } : null,
     swell: cur ? { primary: cur.primary, secondary: cur.secondary, t: cur.t } : null,
-    breaking: cur ? breakingRange(comps, spot) : null,
+    breaking,
+    trend,
+    outlook,
+    // Shown instead of "flat", and instead of an uncalibratable derived number.
+    exposureNote: flatNow || outlook?.calib?.reason === 'below-floor' ? exposureNote(spot, big?.dirFrom ?? null) : null,
     buoy: buoyRows ? pickBuoy(buoyRows, spot.buoys, now) : null,
     wind: w ? { ...w, cls: classifyWind(w.wdir, w.wspd, spot.beachAzimuth) } : null,
     tides: tideEvents ? nextTides(tideEvents, now) : null,
     tideSpark: tideCurve ? windowed(tideCurve, hourStart, hourStart + 24 * H) : null,
     // Derived breaking height (upper bound), next 72 h — spot-specific, unlike the shared offshore swell.
-    breakSpark: marine
-      ? windowed(marine.hours, hourStart, hourStart + 72 * H).map((h) => breakingRange([h.primary, h.secondary], spot).highFt ?? 0)
+    breakSpark: series ? windowed(series, hourStart, hourStart + 72 * H).map((p) => p.highFt) : null,
+    srf: srf
+      ? {
+          office: spot.srf.office,
+          zone: spot.srf.zone,
+          zoneName: spot.srf.zoneName,
+          zoneWide: !!spot.srf.zoneWide || (srf.zones?.length ?? 0) > 1,
+          pageUrl: SRF_PAGE_URL(spot.srf.office),
+          ...srf,
+        }
       : null,
-    srf: srf ? { office: spot.srf.office, zone: spot.srf.zone, zoneName: spot.srf.zoneName, pageUrl: SRF_PAGE_URL(spot.srf.office), ...srf } : null,
-    utcOffsetSec: marine?.utcOffsetSec ?? -8 * 3600, // marine is requested in America/Los_Angeles
+    utcOffsetSec,
   };
 }
 
@@ -119,7 +146,7 @@ export async function loadCoast({ now = Date.now(), base = '' } = {}) {
     const t = tideBy[spot.tideStation.id];
     const sr = srfBy[spot.srf.office];
     const srf = sr.ok
-      ? { issuedAt: sr.value.issuedAt, issued: sr.value.parsed.issued, ...(tryN(() => srfForZone(sr.value.parsed, spot.srf.zone)) ?? { found: false }) }
+      ? { issuedAt: sr.value.issuedAt, issued: sr.value.parsed.issued, ...(tryN(() => srfForZone(sr.value.parsed, spot.srf.zone, { issuedAt: sr.value.issuedAt })) ?? { found: false }) }
       : { found: false, error: sr.error };
     return spotCard({
       spot,
