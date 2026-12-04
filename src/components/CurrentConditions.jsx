@@ -4,13 +4,10 @@ import WindDial from './WindDial.jsx';
 import WindArrow from './WindArrow.jsx';
 import { compass8, displayParts, kmhToMs, localTime } from '../lib/units.js';
 import { useUnits } from '../lib/unitsContext.jsx';
-import { aqiBand, readableOn, tempFill, textSafeOn } from '../lib/palette.js';
+import { aqiBand, readableOn, tempFill } from '../lib/palette.js';
+import LiveValue from './LiveValue.jsx';
 import { nearestHourIndex } from '../lib/diagnostics.js';
 import { seriesAround } from '../lib/series.js';
-
-// The card these values sit on — the reference background for any contrast
-// decision made at runtime (see the headline tint below).
-const CARD_BG = '#1a202a';
 
 // Current conditions. Headline number is the ACTUAL OBSERVED temperature from
 // the nearest reporting station — not the hour-0 forecast.
@@ -47,11 +44,10 @@ function Body({ o, cond, gfs, airQuality }) {
   const wTrend = seriesAround(g, 'wind_speed_10m');
   const pTrend = seriesAround(g, 'surface_pressure');
 
-  // The headline may carry its own ramp color, but ONLY where that specific
-  // stop is legible as text on this card — the ramp fails at both extremes, and
-  // tinting unconditionally would make the most extreme readings the least
-  // readable. Everything else falls back to --ink-value.
-  const headlineTint = textSafeOn(tempFill(o.temperatureC), CARD_BG, 4.5);
+  // The headline is display type with a fixed white → ice-blue gradient
+  // (index.css). It used to take the temperature-ramp color where that stop was
+  // legible; the ramp now lives only in the sparkline under it, so the biggest
+  // number on the page never changes hue with the reading.
 
   return (
     <>
@@ -61,8 +57,8 @@ function Body({ o, cond, gfs, airQuality }) {
             knot barbs), temperature upper-left, dewpoint lower-left. */}
         <StationModel o={o} system={system} />
         <div className="cc-headline">
-          <div className="cc-temp" style={headlineTint ? { color: headlineTint } : undefined}>
-            {temp.num}
+          <div className="cc-temp">
+            <LiveValue value={temp.num} className="cc-temp-num" />
             <span className="cc-temp-unit">{temp.unit}</span>
           </div>
           <div className="cc-spark-slot">
@@ -278,10 +274,10 @@ function Row({ k, q, si, system, plain, src, spark, sparkTint, sparkLabel }) {
         {empty ? (
           <span className="cc-na">—</span>
         ) : plain != null ? (
-          plain
+          <LiveValue value={plain} />
         ) : (
           <>
-            {parts.num}
+            <LiveValue value={parts.num} />
             {parts.unit ? <span className="m-unit"> {parts.unit}</span> : null}
           </>
         )}
@@ -329,7 +325,7 @@ function AqiChip({ airQuality }) {
       style={{ background: band.fill, color: readableOn(band.fill) }}
       title={`US AQI ${Math.round(aqi)} — ${band.label} (Open-Meteo Air Quality, model). Full panel in Wind, Snow & Air.`}
     >
-      <span className="cc-aqi-k">AQI</span> <span className="cc-aqi-v">{Math.round(aqi)}</span> · {band.short || band.label}
+      <span className="cc-aqi-k">AQI</span> <LiveValue value={Math.round(aqi)} className="cc-aqi-v" /> · {band.short || band.label}
     </a>
   );
 }

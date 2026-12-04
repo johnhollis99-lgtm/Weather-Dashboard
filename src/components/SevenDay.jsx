@@ -4,6 +4,7 @@ import { display, displayParts } from '../lib/units.js';
 import { AGREEMENT_COLOR, AGREEMENT_WORD, agreementTitle, buildSevenDay } from '../lib/sevenDay.js';
 import { localDateStr } from '../lib/localClock.js';
 import { precipColor } from '../lib/meteogram.js';
+import LiveValue from './LiveValue.jsx';
 
 // 7-DAY — official NWS highs/lows and icon per day, the 8 three-hour precip
 // blocks and onset/end sentence (from the SAME freshest-run hours the
@@ -97,8 +98,8 @@ export default function SevenDay({ layer, forecast, location, selectedDay, onSel
                     {d.icon ? <img src={d.icon} alt={d.shortForecast || ''} width="36" height="36" /> : <span className="sd-noicon">—</span>}
                   </span>
                   <span className="sd-temps" aria-label={`High ${d.hiC == null ? 'not available' : fmtT(d.hiC)}, low ${d.loC == null ? 'not available' : fmtT(d.loC)}`}>
-                    <span className="sd-hi">{tempNum(d.hiC)}</span>
-                    <span className="sd-lo">{tempNum(d.loC)}</span>
+                    <LiveValue value={tempNum(d.hiC)} className="sd-hi" />
+                    <LiveValue value={tempNum(d.loC)} className="sd-lo" />
                   </span>
                   <span className="sd-main">
                     <span className="sd-blocks" role="img" aria-label={`3-hour precipitation blocks: ${d.blocks.map((b) => BLOCK_LABEL[b.type] ?? b.type).join(', ')}`}>

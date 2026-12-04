@@ -69,6 +69,7 @@ export default function LocationPicker({ location, onChange }) {
   return (
     <>
       <select
+        aria-label="Location preset"
         value={presetMatch ? location.name : ''}
         onChange={(e) => {
           const p = PRESETS.find((x) => x.name === e.target.value);
@@ -86,6 +87,7 @@ export default function LocationPicker({ location, onChange }) {
       <div className="search-wrap" ref={boxRef}>
         <input
           type="text"
+          aria-label="Search any place"
           placeholder="Search any place…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -104,7 +106,9 @@ export default function LocationPicker({ location, onChange }) {
             )}
             {!searching &&
               results.map((r) => (
-                <div
+                <button
+                  type="button"
+                  className="search-result"
                   key={`${r.lat},${r.lon}`}
                   onClick={() => {
                     onChange({ name: r.label, lat: r.lat, lon: r.lon });
@@ -115,7 +119,7 @@ export default function LocationPicker({ location, onChange }) {
                   }}
                 >
                   {r.label}
-                </div>
+                </button>
               ))}
           </div>
         )}

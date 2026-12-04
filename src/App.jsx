@@ -159,6 +159,7 @@ export default function App() {
   const diagError = grid.error || gfs.error;
 
   const { system } = useUnits();
+  const placeShort = (location.name || '').split(',')[0].trim().toUpperCase() || 'HERE';
 
   // Mountains + Coast order by relevance: Coast first within 50 mi of the open
   // ocean. On a phone-width screen both start collapsed (one-line summary).
@@ -186,9 +187,13 @@ export default function App() {
   return (
     <div className="wx-dash">
       <header className="app-header">
-        <div>
-          <div className="app-title">
-            WX <span>Dashboard</span>
+        <div className="app-brand">
+          {/* Logo: WX//<PLACE>. The place is the CURRENT location's own name
+              (first comma part of a search result), never a hard-coded city. */}
+          <div className="app-title" aria-label={`WX Dashboard — ${location.name}`}>
+            <span className="logo-wx" aria-hidden="true">WX</span>
+            <span className="logo-slash" aria-hidden="true">//</span>
+            <span className="logo-place" aria-hidden="true">{placeShort}</span>
           </div>
           <div className="app-sub">
             {lat.toFixed(3)}, {lon.toFixed(3)}

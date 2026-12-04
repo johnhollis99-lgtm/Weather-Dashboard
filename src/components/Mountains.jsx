@@ -238,21 +238,36 @@ function RainLine({ c, system, now }) {
   );
 }
 
+// NWS grid cell vs the resort's terrain. The amber grid-vs-terrain chip marks
+// NWS-SOURCED values only (the 7-day highs/lows, for instance), because only
+// those describe the grid cell's ground. Nothing on a resort card is NWS-
+// sourced — the snow numbers are model output computed AT each point's own
+// elevation — so here the cells are a neutral reference line and the delta
+// lives in the tooltip, where it says what it would affect.
 function GridLine({ c, system }) {
   const p = (which) => {
     const x = c.resort[which];
-    const flag = gridFlag(x.gridDeltaFt);
     const d = x.gridDeltaFt;
+    const delta = `${d > 0 ? '+' : d < 0 ? '−' : '±'}${display('elevation', Math.abs(d) / FT_PER_M, system)}`;
+    const off = gridFlag(d) === 'amber';
     return (
-      <span className={`mtn-grid mtn-grid-${flag}`} title={`NWS grid ${x.grid.wfo} ${x.grid.x},${x.grid.y}: cell terrain ${elev(x.grid.elevationFt, system)}; this point ${elev(x.elevationFt, system)}. Amber when they differ by more than 500 ft — the official forecast describes different ground.`}>
-        {which} cell {elev(x.grid.elevationFt, system)} (Δ {d > 0 ? '+' : d < 0 ? '−' : ''}
-        {display('elevation', Math.abs(d) / FT_PER_M, system)})
+      <span
+        className="mtn-grid"
+        title={
+          `NWS grid ${x.grid.wfo} ${x.grid.x},${x.grid.y}: cell terrain ${elev(x.grid.elevationFt, system)} vs this point ${elev(x.elevationFt, system)} (Δ ${delta}). ` +
+          (off
+            ? 'More than 500 ft apart: an NWS point forecast here describes different ground. '
+            : 'Within 500 ft. ') +
+          'The model snow numbers on this card are computed at the point itself, not on the grid cell.'
+        }
+      >
+        {which} {elev(x.grid.elevationFt, system)}
       </span>
     );
   };
   return (
     <div className="mtn-row mtn-gridline">
-      <span className="mtn-label">NWS grid vs terrain</span> {p('base')} {p('summit')}
+      <span className="mtn-label">NWS grid cells</span> {p('base')} {p('summit')}
     </div>
   );
 }
