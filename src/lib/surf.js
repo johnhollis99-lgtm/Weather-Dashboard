@@ -158,6 +158,19 @@ export function breakingRange(components, spot) {
 // hours), so one hour can spike a sheltered spot for no reason. A quantile
 // ignores spikes and dropouts shorter than a quarter of the window. Past the
 // horizon, each local day's range is the same quantile of its hourly lows/highs.
+// GUARDS — calibration is withheld (no ft number; trend arrow + "Model
+// unreliable here for this swell; see NWS when issued.") when:
+//   • the RAW factor falls outside [CALIB_RAW_MIN, CALIB_RAW_MAX]: a model
+//     that is off by more than ×2 at this spot does not know the spot for this
+//     swell, and multiplying its numbers does not make them right (2026-12-03:
+//     Santa Monica raw ×4.3, Ventura ×5.4 — both on a W–NW swell the plane-beach
+//     exposure barely sees);
+//   • the swell REGIME changes: a day past the horizon whose primary swell comes
+//     from more than REGIME_DEG away from the calibration period's (circular
+//     means of the hourly primary-swell direction). A factor learnt on a W swell
+//     says nothing about a S swell at the same beach.
+// The [CALIB_MIN, CALIB_MAX] clip stays as a last safety net; inside the raw
+// band it can no longer bind.
 // A derived midpoint under CALIB_FLOOR_FT means the model barely sees surf at
 // the spot (Malibu on a W swell): a ratio off that is noise, so no calibration
 // — the card shows the spot's exposure note instead. All constants tunable.
@@ -165,6 +178,10 @@ export const CALIB_MIN = 0.5;
 export const CALIB_MAX = 3;
 export const CALIB_FLOOR_FT = 0.5;
 export const CALIB_QUANTILE = 0.75;
+export const CALIB_RAW_MIN = 0.5;
+export const CALIB_RAW_MAX = 2.0;
+export const REGIME_DEG = 30;
+export const UNRELIABLE_NOTE = 'Model unreliable here for this swell; see NWS when issued.';
 // Trend: mean derived midpoint over the next TREND_NOW_H hours vs the same
 // span a day later. building ≥ ×TREND_RATIO and +TREND_MIN_FT; fading the
 // mirror; else steady. The whole 72 h under FLAT_FT → 'flat'.
@@ -180,13 +197,13 @@ export const NOTE_ARC_FRAC = 0.6;
 export const NOTE_BLOCKED = 0.25;
 export const NOTE_PARTLY = 0.6;
 
-/** Hourly derived breaking range over the marine series → [{ t, lowFt, highFt, midFt }]. */
+/** Hourly derived breaking range over the marine series → [{ t, lowFt, highFt, midFt, dirFrom (primary swell) }]. */
 export function breakSeries(hours, spot) {
   return (hours || []).map((h) => {
     const b = breakingRange([h.primary, h.secondary], spot);
     const lowFt = b.lowFt ?? 0;
     const highFt = b.highFt ?? 0;
-    return { t: h.t, lowFt, highFt, midFt: (lowFt + highFt) / 2 };
+    return { t: h.t, lowFt, highFt, midFt: (lowFt + highFt) / 2, dirFrom: h.primary?.dirFrom ?? null };
   });
 }
 
@@ -197,6 +214,29 @@ export function quantile(values, q) {
   const i = (xs.length - 1) * q;
   const lo = Math.floor(i);
   return xs[lo] + (xs[Math.min(lo + 1, xs.length - 1)] - xs[lo]) * (i - lo);
+}
+
+/** Circular mean of FROM-directions (degrees), null when none. */
+export function meanDir(dirs) {
+  let x = 0;
+  let y = 0;
+  let n = 0;
+  for (const d of dirs || []) {
+    if (d == null || !Number.isFinite(d)) continue;
+    x += Math.cos((d * Math.PI) / 180);
+    y += Math.sin((d * Math.PI) / 180);
+    n++;
+  }
+  if (!n || Math.hypot(x, y) < 1e-9) return null;
+  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+}
+
+/** 'building' | 'fading' | 'steady' for a change from a to b (ft), or null. */
+export function classifyChange(a, b) {
+  if (a == null || b == null) return null;
+  if (b >= a * TREND_RATIO && b - a >= TREND_MIN_FT) return 'building';
+  if (b <= a / TREND_RATIO && a - b >= TREND_MIN_FT) return 'fading';
+  return 'steady';
 }
 
 const meanMid = (series, t0, t1) => {
@@ -213,20 +253,18 @@ export function classifyTrend(series, now) {
   if (Math.max(...win.map((p) => p.highFt)) < FLAT_FT) return 'flat';
   const a = meanMid(win, t0, t0 + TREND_NOW_H * H);
   const b = meanMid(win, t0 + TREND_AHEAD_H * H, t0 + (TREND_AHEAD_H + TREND_NOW_H) * H);
-  if (a == null || b == null) return null;
-  if (b >= a * TREND_RATIO && b - a >= TREND_MIN_FT) return 'building';
-  if (b <= a / TREND_RATIO && a - b >= TREND_MIN_FT) return 'fading';
-  return 'steady';
+  return classifyChange(a, b);
 }
 
 /**
  * Calibration factor official ÷ derived (midpoints, ft).
- * @returns {{ ok:true, raw, factor, clipped } | { ok:false, reason:'below-floor'|'no-data' }}
+ * @returns {{ ok:true, raw, factor, clipped } | { ok:false, reason:'below-floor'|'no-data' } | { ok:false, reason:'out-of-range', raw }}
  */
 export function calibrationFactor(officialMidFt, derivedMidFt) {
   if (!Number.isFinite(officialMidFt) || !Number.isFinite(derivedMidFt)) return { ok: false, reason: 'no-data' };
   if (derivedMidFt < CALIB_FLOOR_FT) return { ok: false, reason: 'below-floor' };
   const raw = officialMidFt / derivedMidFt;
+  if (raw < CALIB_RAW_MIN || raw > CALIB_RAW_MAX) return { ok: false, reason: 'out-of-range', raw };
   const factor = Math.min(CALIB_MAX, Math.max(CALIB_MIN, raw));
   return { ok: true, raw, factor, clipped: factor !== raw };
 }
@@ -239,8 +277,12 @@ export function calibrationFactor(officialMidFt, derivedMidFt) {
  * @returns {{
  *   current: period | null,          the SRF period covering now (else the first upcoming)
  *   horizon: number | null,          end of the last SRF period that has a number
- *   calib: { ok, raw, factor, clipped, period, officialMidFt, derivedMidFt } | { ok:false, reason, period? },
- *   beyond: [{ dayStart, lowFt, highFt }]   local days past the horizon, calibrated if calib.ok, else raw
+ *   calib: { ok, raw, factor, clipped, period, officialMidFt, derivedMidFt, dirFrom } | { ok:false, reason, period?, raw? },
+ *   beyond: [{ dayStart, calibrated, reason, lowFt, highFt, rawLowFt, rawHighFt, dirFrom, trend }]
+ *     local days past the horizon. calibrated:true → lowFt/highFt are calibrated ft.
+ *     calibrated:false, reason 'out-of-range' | 'regime' | 'below-floor' → NO ft to show (lowFt/highFt null):
+ *     trend + UNRELIABLE_NOTE (below-floor: the exposure note). reason 'no-overlap' → lowFt/highFt are raw derived.
+ *     trend: the day's derived P75 midpoint vs the 24 h before it.
  * }}
  */
 export function surfOutlook({ series, periods, now, utcOffsetSec }) {
@@ -258,7 +300,8 @@ export function surfOutlook({ series, periods, now, utcOffsetSec }) {
     const pk = officialPeak(period.height);
     const officialMidFt = (pk.lo + pk.hi) / 2;
     const derivedMidFt = quantile(s.filter((q) => q.t >= period.window.start && q.t < period.window.end).map((q) => q.midFt), CALIB_QUANTILE);
-    calib = { ...calibrationFactor(officialMidFt, derivedMidFt), period, officialMidFt, derivedMidFt };
+    const inPeriod = s.filter((q) => q.t >= period.window.start && q.t < period.window.end);
+    calib = { ...calibrationFactor(officialMidFt, derivedMidFt), period, officialMidFt, derivedMidFt, dirFrom: meanDir(inPeriod.map((q) => q.dirFrom)) };
   }
   const beyond = [];
   if (horizon != null) {
@@ -270,12 +313,25 @@ export function surfOutlook({ series, periods, now, utcOffsetSec }) {
       if (!byDay.has(d)) byDay.set(d, []);
       byDay.get(d).push(q);
     }
-    const k = calib.ok ? calib.factor : 1;
     for (const [dayStart, qs] of byDay) {
       if (qs.length < 6) continue; // a sliver of a day is not a day's outlook
       const lo = quantile(qs.map((q) => q.lowFt), CALIB_QUANTILE);
       const hi = quantile(qs.map((q) => q.highFt), CALIB_QUANTILE);
-      beyond.push({ dayStart, lowFt: lo * k, highFt: hi * k, rawLowFt: lo, rawHighFt: hi });
+      const dirFrom = meanDir(qs.map((q) => q.dirFrom));
+      const prior = quantile(s.filter((q) => q.t >= dayStart - 24 * H && q.t < dayStart).map((q) => q.midFt), CALIB_QUANTILE);
+      const day = { dayStart, rawLowFt: lo, rawHighFt: hi, dirFrom, trend: classifyChange(prior, quantile(qs.map((q) => q.midFt), CALIB_QUANTILE)) };
+      if (calib.ok) {
+        const regimeOk = dirFrom != null && calib.dirFrom != null && angleDiff(dirFrom, calib.dirFrom) <= REGIME_DEG;
+        beyond.push(
+          regimeOk
+            ? { ...day, calibrated: true, reason: null, lowFt: lo * calib.factor, highFt: hi * calib.factor }
+            : { ...day, calibrated: false, reason: 'regime', lowFt: null, highFt: null },
+        );
+      } else if (calib.reason === 'no-overlap' || calib.reason === 'no-data') {
+        beyond.push({ ...day, calibrated: false, reason: calib.reason, lowFt: lo, highFt: hi });
+      } else {
+        beyond.push({ ...day, calibrated: false, reason: calib.reason, lowFt: null, highFt: null });
+      }
     }
   }
   return { current, horizon, calib, beyond };

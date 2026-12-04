@@ -4,7 +4,20 @@ import Sparkline from './Sparkline.jsx';
 import WindArrow from './WindArrow.jsx';
 import { loadCoast } from '../api/coast.js';
 import { sortByDistance } from '../lib/geo.js';
-import { CALIB_MAX, CALIB_MIN, GLASSY_MPH, MARINE_PEAK_MODEL, OFFSHORE_MAX_DEG, ONSHORE_MIN_DEG, SPREAD_DEG, EDGE_SOFT_DEG } from '../lib/surf.js';
+import {
+  CALIB_MAX,
+  CALIB_MIN,
+  CALIB_RAW_MAX,
+  CALIB_RAW_MIN,
+  REGIME_DEG,
+  UNRELIABLE_NOTE,
+  GLASSY_MPH,
+  MARINE_PEAK_MODEL,
+  OFFSHORE_MAX_DEG,
+  ONSHORE_MIN_DEG,
+  SPREAD_DEG,
+  EDGE_SOFT_DEG,
+} from '../lib/surf.js';
 import { clockDay } from '../lib/localClock.js';
 import { officialPeak } from '../lib/srf.js';
 import { compass8, display, displayParts, toDisplay } from '../lib/units.js';
@@ -270,20 +283,43 @@ function Derived({ c, system }) {
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const dayName = (t, offSec) => WD[new Date(t + offSec * 1000).getUTCDay()];
 
-// Past the SRF horizon: derived, calibrated to NWS (or the reason it is not).
+// Past the SRF horizon, one entry per local day: the calibrated range, or —
+// when the model is unreliable for this spot/swell (raw factor out of band, or
+// the swell regime changed since the calibration period) — no number, only the
+// day's trend arrow and UNRELIABLE_NOTE. Below the floor the exposure note on
+// the card already stands in, so the row is omitted.
+const BEYOND_WHY = {
+  'out-of-range': (k) => `calibration withheld: raw factor ×${k.raw?.toFixed(2)} is outside ${CALIB_RAW_MIN}–${CALIB_RAW_MAX}`,
+  regime: (k, d) => `calibration withheld: swell from ${Math.round(d.dirFrom ?? NaN)}° vs ${Math.round(k.dirFrom ?? NaN)}° in the NWS period (> ${REGIME_DEG}° apart)`,
+  'no-overlap': () => 'no NWS period overlaps the model, so this is the raw derived range',
+  'no-data': () => 'raw derived range (no calibration data)',
+};
 function Beyond({ c, system }) {
   const o = c.outlook;
   if (!o?.beyond?.length) return null;
   const k = o.calib;
-  if (!k.ok && k.reason === 'below-floor') return null; // the exposure note already stands in
-  const days = o.beyond.map((d) => `${dayName(d.dayStart, c.utcOffsetSec)} ${brkRange(d, system)}`).join(' · ');
-  const tip = k.ok
-    ? `Derived × ${k.factor.toFixed(2)}${k.clipped ? ` (raw ${k.raw.toFixed(2)}, clipped to ${CALIB_MIN}–${CALIB_MAX})` : ''}: NWS ${k.period.name} midpoint ${k.officialMidFt.toFixed(1)} ft (its peak range) ÷ derived midpoint ${k.derivedMidFt.toFixed(1)} ft (upper quartile of that period's hours). Each day shown: upper quartile of its hours.`
-    : 'No NWS period overlaps the model series, so this is the raw derived range.';
+  if (!k.ok && k.reason === 'below-floor') return null;
+  const name = (d) => dayName(d.dayStart, c.utcOffsetSec);
+  const anyCal = o.beyond.some((d) => d.calibrated);
+  const unreliable = o.beyond.some((d) => d.lowFt == null);
+  const calTip = k.ok
+    ? `Calibrated: derived × ${k.factor.toFixed(2)}${k.clipped ? ` (raw ${k.raw.toFixed(2)}, clipped to ${CALIB_MIN}–${CALIB_MAX})` : ''} = NWS ${k.period.name} midpoint ${k.officialMidFt.toFixed(1)} ft (its peak range) ÷ derived midpoint ${k.derivedMidFt.toFixed(1)} ft (upper quartile of that period's hours). Each day: upper quartile of its hours.`
+    : null;
+  const tip = [calTip, ...o.beyond.filter((d) => d.reason).map((d) => `${name(d)}: ${BEYOND_WHY[d.reason]?.(k, d) ?? d.reason}`)].filter(Boolean).join('\n');
   return (
     <div className="mtn-row surf-beyond" title={tip}>
-      <span className="mtn-label">Past NWS horizon</span> <strong>{days}</strong>{' '}
-      <span className="chip chip-derived">{k.ok ? 'derived, calibrated to NWS' : 'derived'}</span>
+      <span className="mtn-label">Past NWS horizon</span>{' '}
+      <strong>
+        {o.beyond
+          .map((d) =>
+            d.lowFt != null
+              ? `${name(d)} ${brkRange(d, system)}`
+              : `${name(d)} ${d.trend ? `${TREND_ARROW[d.trend]} ${d.trend}` : '—'}`,
+          )
+          .join(' · ')}
+      </strong>{' '}
+      <span className="chip chip-derived">{anyCal ? 'derived, calibrated to NWS' : 'derived'}</span>
+      {unreliable && <span className="surf-note">{UNRELIABLE_NOTE}</span>}
     </div>
   );
 }

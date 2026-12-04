@@ -220,7 +220,12 @@ import {
   CALIB_FLOOR_FT,
   CALIB_MAX,
   CALIB_MIN,
+  CALIB_RAW_MAX,
+  CALIB_RAW_MIN,
+  REGIME_DEG,
   breakSeries,
+  classifyChange,
+  meanDir,
   calibrationFactor,
   classifyTrend,
   exposureArc,
@@ -233,7 +238,8 @@ import {
 
 const HR = 3600_000;
 const T0 = Date.UTC(2026, 11, 4, 0); // Thu 4 PM PST
-const ser = (mids) => mids.map((m, i) => ({ t: T0 + i * HR, lowFt: m * 0.85, highFt: m * 1.15, midFt: m }));
+// dir: primary-swell FROM direction per hour (number, or fn of the hour index); default a steady W swell.
+const ser = (mids, dir = 290) => mids.map((m, i) => ({ t: T0 + i * HR, lowFt: m * 0.85, highFt: m * 1.15, midFt: m, dirFrom: typeof dir === 'function' ? dir(i) : dir }));
 
 describe('marine request + normalizer (peak period)', () => {
   it('asks both models for the peak-period field', () => {
@@ -274,20 +280,47 @@ describe('marine request + normalizer (peak period)', () => {
 });
 
 describe('calibration factor = official midpoint ÷ derived midpoint', () => {
-  it('plain ratio inside the clip band', () => {
+  it('plain ratio inside the band, edges inclusive', () => {
     expect(calibrationFactor(4, 2)).toEqual({ ok: true, raw: 2, factor: 2, clipped: false });
     expect(calibrationFactor(3, 4)).toEqual({ ok: true, raw: 0.75, factor: 0.75, clipped: false });
+    expect(calibrationFactor(1, 2)).toMatchObject({ ok: true, raw: 0.5 });
   });
-  it(`clipped to ${CALIB_MIN}–${CALIB_MAX}`, () => {
-    expect(calibrationFactor(5.5, 1)).toEqual({ ok: true, raw: 5.5, factor: CALIB_MAX, clipped: true });
-    expect(calibrationFactor(1, 4)).toEqual({ ok: true, raw: 0.25, factor: CALIB_MIN, clipped: true });
-    expect(calibrationFactor(0, 2).factor).toBe(CALIB_MIN); // NWS "flat"
+  it(`raw factor outside ${CALIB_RAW_MIN}–${CALIB_RAW_MAX} → no calibration (out-of-range), raw kept for the tooltip`, () => {
+    expect(calibrationFactor(4.02, 2)).toEqual({ ok: false, reason: 'out-of-range', raw: 2.01 });
+    expect(calibrationFactor(5.5, 1)).toEqual({ ok: false, reason: 'out-of-range', raw: 5.5 });
+    expect(calibrationFactor(0.98, 2)).toEqual({ ok: false, reason: 'out-of-range', raw: 0.49 });
+    expect(calibrationFactor(0, 2)).toMatchObject({ ok: false, reason: 'out-of-range' }); // NWS "flat" vs a derived surf
+  });
+  it(`the ${CALIB_MIN}–${CALIB_MAX} clip is a safety net that never binds inside the raw band`, () => {
+    expect(CALIB_MIN).toBeLessThanOrEqual(CALIB_RAW_MIN);
+    expect(CALIB_MAX).toBeGreaterThanOrEqual(CALIB_RAW_MAX);
+    for (let n = CALIB_RAW_MIN * 20; n <= CALIB_RAW_MAX * 20; n++) {
+      const raw = n / 20;
+      const k = calibrationFactor(raw * 2, 2);
+      expect(k.ok).toBe(true);
+      expect(k.clipped).toBe(false);
+      expect(k.factor).toBe(k.raw);
+    }
   });
   it(`no calibration when the derived midpoint is under ${CALIB_FLOOR_FT} ft`, () => {
     expect(calibrationFactor(4, 0.49)).toEqual({ ok: false, reason: 'below-floor' });
     expect(calibrationFactor(4, 0).ok).toBe(false);
-    expect(calibrationFactor(4, CALIB_FLOOR_FT).ok).toBe(true); // the floor itself calibrates
+    expect(calibrationFactor(1, CALIB_FLOOR_FT).ok).toBe(true); // the floor itself calibrates
     expect(calibrationFactor(NaN, 2)).toEqual({ ok: false, reason: 'no-data' });
+  });
+});
+
+describe('direction + change helpers', () => {
+  it('meanDir is circular (wraps through north); null when empty', () => {
+    expect(meanDir([350, 10])).toBeCloseTo(0, 6);
+    expect(meanDir([280, 300, null])).toBeCloseTo(290, 6);
+    expect(meanDir([])).toBeNull();
+  });
+  it('classifyChange uses the same ratio + absolute thresholds as the trend', () => {
+    expect(classifyChange(2, 4)).toBe('building');
+    expect(classifyChange(4, 2)).toBe('fading');
+    expect(classifyChange(2, 2.3)).toBe('steady');
+    expect(classifyChange(null, 2)).toBeNull();
   });
 });
 
@@ -313,36 +346,68 @@ describe('surfOutlook — NWS official anchors, derived calibrated past the hori
     { name: 'Saturday', height: { lo: 4, hi: 6, setsFt: null, trend: null }, window: { start: T0 + 32 * HR, end: T0 + 56 * HR } },
     { name: 'Extended', height: null, window: null },
   ];
+  const PST = -8 * 3600;
+  // T0 = Thu 16:00 PST, so the horizon (T0 + 56 h) is Sun 00:00 PST: Sun = hours 56–79, Mon = 80–103, Tue = 104–119.
+  const out = (mids, dir) => surfOutlook({ series: ser(mids, dir), periods, now: T0, utcOffsetSec: PST });
+
   it('current period, horizon, calibration against the LATEST overlapping period, calibrated days past it', () => {
-    const o = surfOutlook({ series: ser(Array(120).fill(2.5)), periods, now: T0, utcOffsetSec: -8 * 3600 });
+    const o = out(Array(120).fill(2.5));
     expect(o.current.name).toBe('Today');
     expect(o.horizon).toBe(T0 + 56 * HR);
+    expect(o.calib).toMatchObject({ ok: true, factor: 2, clipped: false, officialMidFt: 5, derivedMidFt: 2.5 });
     expect(o.calib.period.name).toBe('Saturday');
-    expect(o.calib.officialMidFt).toBe(5);
-    expect(o.calib.derivedMidFt).toBe(2.5);
-    expect(o.calib.factor).toBe(2);
-    expect(o.beyond.length).toBeGreaterThan(0);
+    expect(o.calib.dirFrom).toBeCloseTo(290, 6);
+    expect(o.beyond.map((d) => d.dayStart)).toEqual([T0 + 56 * HR, T0 + 80 * HR, T0 + 104 * HR]);
     for (const d of o.beyond) {
-      expect(d.dayStart + 24 * HR).toBeGreaterThan(o.horizon);
+      expect(d).toMatchObject({ calibrated: true, reason: null, trend: 'steady' });
       expect(d.highFt).toBeCloseTo(2.5 * 1.15 * 2);
       expect(d.rawHighFt).toBeCloseTo(2.5 * 1.15);
     }
   });
+
+  it('RAW factor out of range → every day past the horizon has no ft number, keeps its trend', () => {
+    const mids = Array(120).fill(1); // Saturday official mid 5 ÷ derived 1 = raw 5
+    for (let i = 80; i < 120; i++) mids[i] = 3;
+    const o = out(mids);
+    expect(o.calib).toMatchObject({ ok: false, reason: 'out-of-range', raw: 5 });
+    expect(o.beyond.every((d) => d.calibrated === false && d.reason === 'out-of-range' && d.lowFt === null && d.highFt === null)).toBe(true);
+    expect(o.beyond.map((d) => d.trend)).toEqual(['steady', 'building', 'steady']);
+    expect(out(Array(120).fill(12)).calib).toMatchObject({ ok: false, reason: 'out-of-range' }); // raw 0.42, too low
+  });
+
+  it(`swell regime: a day whose primary swell is > ${REGIME_DEG}° from the calibration period's is not calibrated`, () => {
+    // W swell (290°) through the SRF periods; Sun veers 25° (same regime), Mon turns S (200°).
+    const o = out(Array(120).fill(2.5), (i) => (i < 56 ? 290 : i < 80 ? 315 : 200));
+    expect(o.calib.ok).toBe(true);
+    const [sun, mon] = o.beyond;
+    expect(sun).toMatchObject({ calibrated: true, reason: null });
+    expect(sun.dirFrom).toBeCloseTo(315, 6);
+    expect(sun.highFt).toBeCloseTo(2.5 * 1.15 * 2);
+    expect(mon).toMatchObject({ calibrated: false, reason: 'regime', lowFt: null, highFt: null, trend: 'steady' });
+    expect(mon.dirFrom).toBeCloseTo(200, 6);
+  });
+
+  it('regime: exactly 30° still calibrates; across north it is measured the short way', () => {
+    expect(out(Array(120).fill(2.5), (i) => (i < 56 ? 290 : 320)).beyond[0].calibrated).toBe(true);
+    expect(out(Array(120).fill(2.5), (i) => (i < 56 ? 350 : 15)).beyond[0].calibrated).toBe(true); // 25° through north
+    expect(out(Array(120).fill(2.5), (i) => (i < 56 ? 290 : null)).beyond[0]).toMatchObject({ calibrated: false, reason: 'regime' });
+  });
+
   it('a 3-hour spike (a swept partition direction) does not drive the calibration', () => {
-    const mids = Array(120).fill(2);
+    const mids = Array(120).fill(3);
     for (const i of [40, 41, 42]) mids[i] = 9; // inside Saturday (32–56 h)
-    const o = surfOutlook({ series: ser(mids), periods, now: T0, utcOffsetSec: -8 * 3600 });
-    expect(o.calib.derivedMidFt).toBe(2);
-    expect(o.calib.factor).toBe(2.5);
+    const o = out(mids);
+    expect(o.calib.derivedMidFt).toBe(3);
+    expect(o.calib.factor).toBeCloseTo(5 / 3);
   });
   it('a building period is compared at its peak (the trend target)', () => {
-    const o = surfOutlook({ series: ser(Array(40).fill(2)), periods: periods.slice(0, 1), now: T0, utcOffsetSec: -8 * 3600 });
+    const o = surfOutlook({ series: ser(Array(40).fill(2)), periods: periods.slice(0, 1), now: T0, utcOffsetSec: PST });
     expect(o.calib.officialMidFt).toBe(5.5); // 4 to 7
   });
-  it('derived barely sees surf → below-floor, beyond days left uncalibrated', () => {
-    const o = surfOutlook({ series: ser(Array(120).fill(0.1)), periods, now: T0, utcOffsetSec: -8 * 3600 });
+  it('derived barely sees surf → below-floor, no ft past the horizon', () => {
+    const o = out(Array(120).fill(0.1));
     expect(o.calib).toMatchObject({ ok: false, reason: 'below-floor' });
-    expect(o.beyond.every((d) => d.highFt === d.rawHighFt)).toBe(true);
+    expect(o.beyond.every((d) => d.calibrated === false && d.reason === 'below-floor' && d.highFt === null)).toBe(true);
   });
   it('no numbered period → no horizon, nothing past it', () => {
     const o = surfOutlook({ series: ser(Array(72).fill(2)), periods: [periods[2]], now: T0, utcOffsetSec: 0 });
@@ -390,6 +455,7 @@ describe('breakSeries', () => {
     const s = breakSeries([{ t: T0, primary: { heightM: 2, periodS: 12, dirFrom: 230 }, secondary: {} }, { t: T0 + HR, primary: {}, secondary: {} }], spotById('oceanside'));
     expect(s[0].highFt).toBeGreaterThan(s[0].lowFt);
     expect(s[0].midFt).toBeCloseTo((s[0].lowFt + s[0].highFt) / 2);
-    expect(s[1]).toEqual({ t: T0 + HR, lowFt: 0, highFt: 0, midFt: 0 });
+    expect(s[0].dirFrom).toBe(230);
+    expect(s[1]).toEqual({ t: T0 + HR, lowFt: 0, highFt: 0, midFt: 0, dirFrom: null });
   });
 });
