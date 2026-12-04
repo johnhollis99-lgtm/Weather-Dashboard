@@ -2,8 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { DEFAULT_LOCATION } from './lib/locations.js';
 import { reverseGeocode } from './api/geocoding.js';
 import { computeDiagnostics, summarize18h } from './lib/diagnostics.js';
-import { assessHazards, briefing } from './lib/analysis.js';
-import { computeEnsembleDays, confidenceSummary } from './lib/ensemble.js';
+import { assessHazards } from './lib/analysis.js';
+import { parseAlerts } from './lib/alerts.js';
+import { loadModelDataLayer } from './api/modelData.js';
+import { useUnits } from './lib/unitsContext.jsx';
 import { BUILD_DATE, BUILD_LABEL } from './lib/buildInfo.js';
 import {
   getPoints,
@@ -13,32 +15,31 @@ import {
   getLatestObservation,
   getActiveAlerts,
 } from './api/nws.js';
-import { getGfs, getAirQuality, getEnsemble } from './api/openMeteo.js';
+import { getGfs, getAirQuality } from './api/openMeteo.js';
 
 import LocationPicker from './components/LocationPicker.jsx';
 import UnitToggle from './components/UnitToggle.jsx';
 import AlertsBanner from './components/AlertsBanner.jsx';
-import Summary from './components/Summary.jsx';
+import TheRead from './components/TheRead.jsx';
+import Meteogram from './components/Meteogram.jsx';
+import SevenDay from './components/SevenDay.jsx';
+import RunChips from './components/RunChips.jsx';
 import CurrentConditions from './components/CurrentConditions.jsx';
-import HourlyStrip from './components/HourlyStrip.jsx';
 import Diagnostics from './components/Diagnostics.jsx';
-import Analysis from './components/Analysis.jsx';
-import Hazards from './components/Hazards.jsx';
 import Wind from './components/Wind.jsx';
 import Snow from './components/Snow.jsx';
-import RadarPanel from './components/RadarPanel.jsx';
 import Satellite from './components/Satellite.jsx';
 import ZoomEarth from './components/ZoomEarth.jsx';
 import { WindyRadar, WindyWind, WindyWaves } from './components/WindyMaps.jsx';
 import ModelMaps from './components/ModelMaps.jsx';
 import AirQuality from './components/AirQuality.jsx';
-import Confidence from './components/Confidence.jsx';
 import Roads from './components/Roads.jsx';
 import DiagnosticSoundingPanel from './components/DiagnosticSoundingPanel.jsx';
-import ExtendedForecast from './components/ExtendedForecast.jsx';
 import Section from './components/Section.jsx';
-import ConditionStrip from './components/ConditionStrip.jsx';
 import SpcOutlook from './components/SpcOutlook.jsx';
+import Mountains from './components/Mountains.jsx';
+import Coast from './components/Coast.jsx';
+import { isCoastal } from './lib/geo.js';
 
 const REFRESH_MS = 5 * 60 * 1000; // auto-refresh every 5 minutes
 
@@ -114,7 +115,40 @@ export default function App() {
 
   const gfs = useAsync(() => getGfs(lat, lon), [lat, lon, tick]);
   const airQuality = useAsync(() => getAirQuality(lat, lon), [lat, lon, tick]);
-  const ensemble = useAsync(() => getEnsemble(lat, lon), [lat, lon, tick]);
+
+  // The model data layer (multi-model suite, nowcast, snow level, agreement,
+  // timing strips, forecast point) — one call through the /api/om proxy. It
+  // waits for the gridpoint fetch to SETTLE (data or error) so it can reuse
+  // App's grid instead of fetching it twice; on a grid failure it fetches its
+  // own. The previous result stays on screen while a refresh is in flight, so
+  // nothing shifts every 5 minutes.
+  const gridSettled = !!pd?.forecastGridData && !grid.loading;
+  const pointsFailed = !!points.error;
+  const layerRes = useAsync(
+    () => loadModelDataLayer({ lat, lon }, { grid: grid.data }),
+    [lat, lon, tick, gridSettled],
+    gridSettled || pointsFailed,
+  );
+  const layer = layerRes.data;
+
+  // 7-day → meteogram day view. Cleared when the location changes.
+  const [selectedDay, setSelectedDay] = useState(null);
+  useEffect(() => setSelectedDay(null), [lat, lon]);
+  const selectDay = useCallback((day) => {
+    setSelectedDay(day);
+    if (!day) return;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    // Scroll so the meteogram's top clears the sticky header (whose height
+    // changes with wrapping on narrow screens).
+    requestAnimationFrame(() => {
+      const el = document.getElementById('meteogram');
+      if (!el) return;
+      const header = document.querySelector('.wx-dash .app-header');
+      const sticky = header && getComputedStyle(header).position === 'sticky' ? header.offsetHeight : 0;
+      const top = el.getBoundingClientRect().top + window.scrollY - sticky - 8;
+      window.scrollTo({ top, behavior: reduce ? 'auto' : 'smooth' });
+    });
+  }, []);
 
   // Derived computations.
   const diag = useMemo(
@@ -124,19 +158,17 @@ export default function App() {
   const diagLoading = grid.loading || gfs.loading;
   const diagError = grid.error || gfs.error;
 
+  const { system } = useUnits();
+  const placeShort = (location.name || '').split(',')[0].trim().toUpperCase() || 'HERE';
+
+  // Mountains + Coast order by relevance: Coast first within 50 mi of the open
+  // ocean. On a phone-width screen both start collapsed (one-line summary).
+  const coastFirst = useMemo(() => isCoastal(lat, lon), [lat, lon]);
+  const narrow = useMemo(() => typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 600px)').matches, []);
   const sum18 = useMemo(() => summarize18h(gfs.data, grid.data), [gfs.data, grid.data]);
-  const hazards = useMemo(() => (diag ? assessHazards(diag, sum18) : []), [diag, sum18]);
-  const confidence = useMemo(
-    () => confidenceSummary(ensemble.data ? computeEnsembleDays(ensemble.data) : []),
-    [ensemble.data],
-  );
-  const brief = useMemo(
-    () =>
-      diag
-        ? briefing({ diag, hazards, sum: sum18, confidence, obs: obs.data, location, alerts: alerts.data })
-        : null,
-    [diag, hazards, sum18, confidence, obs.data, location, alerts.data],
-  );
+  const hazards = useMemo(() => (diag ? assessHazards(diag, sum18, { system }) : []), [diag, sum18, system]);
+  // Parsed once; never filtered (lib/alerts.js rule 1). Banner + The Read share it.
+  const parsedAlerts = useMemo(() => parseAlerts(alerts.data || []), [alerts.data]);
 
   // Stamped once per refresh tick (not per render) so the header doesn't churn
   // and the "as of" time actually corresponds to the data on screen.
@@ -148,16 +180,20 @@ export default function App() {
 
   // Freshness of the underlying fetches, for the header indicator.
   const anyLoading =
-    points.loading || forecast.loading || grid.loading || obs.loading || gfs.loading || alerts.loading;
-  const anyError = points.error || grid.error || gfs.error || alerts.error;
+    points.loading || forecast.loading || grid.loading || obs.loading || gfs.loading || alerts.loading || layerRes.loading;
+  const anyError = points.error || grid.error || gfs.error || alerts.error || layerRes.error;
   const freshness = anyError ? 'error' : anyLoading ? 'updating' : 'live';
 
   return (
     <div className="wx-dash">
       <header className="app-header">
-        <div>
-          <div className="app-title">
-            WX <span>Dashboard</span>
+        <div className="app-brand">
+          {/* Logo: WX//<PLACE>. The place is the CURRENT location's own name
+              (first comma part of a search result), never a hard-coded city. */}
+          <div className="app-title" aria-label={`WX Dashboard — ${location.name}`}>
+            <span className="logo-wx" aria-hidden="true">WX</span>
+            <span className="logo-slash" aria-hidden="true">//</span>
+            <span className="logo-place" aria-hidden="true">{placeShort}</span>
           </div>
           <div className="app-sub">
             {lat.toFixed(3)}, {lon.toFixed(3)}
@@ -168,6 +204,7 @@ export default function App() {
           {locating ? '📍…' : '📍 My location'}
         </button>
         <div className="header-spacer" />
+        <RunChips layer={layer} />
         <UnitToggle />
         <span className={`freshness freshness-${freshness}`} title={anyError ? String(anyError) : undefined}>
           <span className="freshness-dot" aria-hidden="true" />
@@ -177,127 +214,155 @@ export default function App() {
         <button onClick={() => setTick((x) => x + 1)}>↻ Refresh</button>
       </header>
 
-      <AlertsBanner alerts={alerts} />
+      <AlertsBanner alerts={alerts} parsed={parsedAlerts} />
 
-      {/* Signature element: the next 18 hours as one color-encoded band —
-          precipitation in the radar ramp over a temperature tint, hatched
-          where gusts run high. Sits directly under the header so the shape of
-          the day is the first thing read. */}
-      <ConditionStrip gfs={gfs} />
-
-      {/* Ordered the way a person actually reads weather: what's happening now,
-          what it means, what's coming, then the evidence behind it. */}
+      {/* Page order (v2): The Read + Now · Meteogram · Radar + Satellite ·
+          7-day + Diagnostics · Mountains/Coast (by relevance) · Wind/Snow/Air ·
+          Sounding + Model maps · Windy wind/waves · SPC · Travel. */}
       <main className="wx-main">
-        {/* ── 1. NOW ───────────────────────────────────────────────── */}
+        {/* ── 1. THE READ + NOW ─────────────────────────────────────── */}
         <Section
-          id="now"
-          title="Now"
-          kicker="observed"
-          note="Measured values from official stations and sensors — no interpretation."
+          id="the-read"
+          title="The Read"
+          kicker="interpretation · observed"
+          note="The Read is a rule-based interpretation of the model data below — not an official NWS forecast. Now is measured values from official stations and sensors."
         >
-          <div className="col-8">
-            <CurrentConditions obs={obs} forecast={forecast} points={points} gfs={gfs} />
+          <div className="col-7">
+            <TheRead
+              layer={layer}
+              alerts={parsedAlerts}
+              hazards={hazards}
+              diag={diag}
+              sum={sum18}
+              location={location}
+              loading={layerRes.loading}
+            />
+          </div>
+          <div className="col-5">
+            <CurrentConditions obs={obs} forecast={forecast} points={points} gfs={gfs} airQuality={airQuality} />
+          </div>
+        </Section>
+
+        {/* ── 2. METEOGRAM ──────────────────────────────────────────── */}
+        <Section
+          id="forecast"
+          title="Hour by Hour"
+          kicker="models · official"
+          note="Every model on one time axis. Lines are model output; the dotted line and PoP row are official NWS; the snow level is official NWS wherever it is published."
+        >
+          <div className="col-12">
+            <Meteogram
+              layer={layer}
+              nwsHourly={hourly.data}
+              day={selectedDay}
+              onClearDay={() => setSelectedDay(null)}
+              sectionId="meteogram"
+            />
+          </div>
+        </Section>
+
+        {/* ── 3. RADAR + SATELLITE ──────────────────────────────────── */}
+        <Section
+          id="imagery"
+          title="Radar &amp; Satellite"
+          kicker="remote sensing"
+          note="Live radar (Windy) and GOES satellite. Heavy to load — collapse this to keep the page fast."
+          collapsible
+        >
+          {/* `imagery-radar` only raises the embed's height (index.css) so it
+              reads as the lead radar beside satellite. */}
+          <div className="col-8 imagery-radar">
+            <WindyRadar location={location} />
+          </div>
+          <div className="col-4">
+            <Satellite location={location} refreshKey={tick} />
+          </div>
+        </Section>
+
+        {/* ── 4. 7-DAY + DIAGNOSTICS ────────────────────────────────── */}
+        <Section
+          id="outlook"
+          title="7-Day &amp; Diagnostics"
+          kicker="forecast · derived"
+          note="Official NWS days with model precip timing and ensemble agreement; and the thermodynamic parameters The Read is built from."
+        >
+          <div className="col-7">
+            <SevenDay
+              layer={layer}
+              forecast={forecast}
+              location={location}
+              selectedDay={selectedDay}
+              onSelectDay={selectDay}
+            />
+          </div>
+          <div className="col-5">
+            <Diagnostics diag={diag} location={location} loading={diagLoading} error={diagError} />
+          </div>
+        </Section>
+
+        {/* ── 4b. MOUNTAINS · COAST — directly after the 7-day row ───── */}
+        {(coastFirst ? ['coast', 'mountains'] : ['mountains', 'coast']).map((k) =>
+          k === 'coast' ? (
+            <Coast key="coast" location={location} refreshKey={tick} defaultOpen={!narrow} />
+          ) : (
+            <Mountains key="mountains" location={location} layer={layer} refreshKey={tick} defaultOpen={!narrow} />
+          ),
+        )}
+
+        {/* ── 4c. WIND · SNOW · AIR ─────────────────────────────────── */}
+        <Section
+          id="details"
+          title="Wind, Snow &amp; Air"
+          kicker="models · official"
+          note="The detail panels the meteogram does not plot: wind aloft and transport, the snow layer, and air quality."
+        >
+          <div className="col-4">
+            <Wind gfs={gfs} grid={grid} diag={diag} />
+          </div>
+          <div className="col-4">
+            <Snow gfs={gfs} grid={grid} location={location} layer={layer} />
           </div>
           <div className="col-4">
             <AirQuality airQuality={airQuality} />
           </div>
         </Section>
 
-        {/* ── 2. THE READ — the point of the whole dashboard ────────── */}
+        {/* ── 5. SOUNDING + MODEL MAPS ──────────────────────────────── */}
         <Section
-          id="the-read"
-          title="The Read"
-          kicker="interpretation"
-          note="Plain-language analysis derived in-app from the numbers below. This is interpretation, not an official NWS forecast."
-        >
-          <div className="col-12">
-            <Summary briefing={brief} loading={diagLoading} error={diagError} />
-          </div>
-          <div className="col-6">
-            <Analysis diag={diag} sum={sum18} location={location} loading={diagLoading} error={diagError} />
-          </div>
-          <div className="col-6">
-            <Hazards alerts={alerts} sum={sum18} hazards={hazards} />
-          </div>
-        </Section>
-
-        {/* ── 3. WHAT'S COMING ─────────────────────────────────────── */}
-        <Section
-          id="whats-coming"
-          title="What's Coming"
-          kicker="forecast"
-          note="Official NWS forecast periods, plus model-derived wind, snow and ensemble spread."
-        >
-          <div className="col-12">
-            <HourlyStrip hourly={hourly} />
-          </div>
-          <div className="col-6">
-            <Wind gfs={gfs} grid={grid} diag={diag} />
-          </div>
-          <div className="col-6">
-            <Snow gfs={gfs} grid={grid} location={location} />
-          </div>
-          <div className="col-8">
-            <ExtendedForecast forecast={forecast} />
-          </div>
-          <div className="col-4">
-            <Confidence ensemble={ensemble} />
-          </div>
-        </Section>
-
-        {/* ── 4. DIAGNOSTICS — the evidence ────────────────────────── */}
-        <Section
-          id="diagnostics"
-          title="Diagnostics"
-          kicker="derived · thermodynamic"
-          note="The raw parameters the analysis above is built from. Values marked “derived” are computed in-app; the rest come straight from NWS gridpoint or Open-Meteo GFS output."
-        >
-          <div className="col-12">
-            <Diagnostics diag={diag} location={location} loading={diagLoading} error={diagError} />
-          </div>
-          <div className="col-12">
-            <DiagnosticSoundingPanel location={location} refreshKey={tick} />
-          </div>
-        </Section>
-
-        {/* ── 5. IMAGERY — heavy; collapsible ──────────────────────── */}
-        <Section
-          id="imagery"
-          title="Imagery"
-          kicker="radar · satellite · models"
-          note="Live remote-sensing and model graphics. Heavy to load — collapse this to keep the top of the page fast."
+          id="upper-air"
+          title="Sounding &amp; Model Maps"
+          kicker="upper air · models"
+          note="Model sounding drawn from Open-Meteo GFS pressure levels, and Tropical Tidbits model maps."
           collapsible
         >
-          {/* One interactive radar, full width — it replaced a pair of half-width
-              panels (IEM without animation, RainViewer with it) that each mounted
-              their own Leaflet map. Source selection lives inside it. */}
-          <div className="col-12">
-            <RadarPanel location={location} refreshKey={tick} />
-          </div>
           <div className="col-6">
-            <Satellite location={location} refreshKey={tick} />
+            <DiagnosticSoundingPanel location={location} refreshKey={tick} />
           </div>
           <div className="col-6">
             <ModelMaps location={location} refreshKey={tick} />
           </div>
-          <div className="col-4">
-            <WindyRadar location={location} />
-          </div>
-          <div className="col-4">
+        </Section>
+
+        {/* ── 6. WINDY WIND / WAVES · SPC ───────────────────────────── */}
+        <Section
+          id="maps"
+          title="Wind, Waves &amp; Outlooks"
+          kicker="maps · official"
+          note="Windy wind and wave maps, then the SPC national convective and fire-weather outlooks."
+          collapsible
+        >
+          <div className="col-6">
             <WindyWind location={location} />
           </div>
-          <div className="col-4">
+          <div className="col-6">
             <WindyWaves location={location} />
           </div>
-          {/* National-scale official graphic, so it closes the section: the
-              imagery reads local radar -> regional satellite/model -> national
-              outlook. Full width because it is a CONUS map. */}
           <div className="col-12">
             <SpcOutlook />
           </div>
         </Section>
 
-        {/* ── 6. TRAVEL & EXTERNAL ─────────────────────────────────── */}
+        {/* ── 7. TRAVEL & EXTERNAL ─────────────────────────────────── */}
         <Section
           id="travel"
           title="Travel &amp; External"
@@ -317,10 +382,11 @@ export default function App() {
 
       <footer className="footer">
         <div>
-          <strong>Sources:</strong> NWS / api.weather.gov · Open-Meteo (GFS, Air Quality, Ensemble, Geocoding) ·
-          RainViewer · Iowa State Mesonet (NEXRAD N0Q) · NOAA/NESDIS/STAR GOES-18 · Zoom Earth (satellite &amp; storms) ·
+          <strong>Sources:</strong> NWS / api.weather.gov · Open-Meteo (RRFS, HRRR, NBM, GFS, AIGFS, GEFS + AIGEFS ensembles, Air Quality, Geocoding) ·
+          NOAA/NESDIS/STAR GOES-18 · Zoom Earth (satellite &amp; storms) ·
           Windy.com (radar/wind/waves embeds) · Tropical Tidbits (model maps) · NOAA SPC (convective &amp; fire-weather
-          outlooks) · Caltrans QuickMap · Nevada DOT 511.
+          outlooks) · Caltrans QuickMap · Nevada DOT 511 · NRCS SNOTEL &amp; CA DWR CDEC (snow) · Open-Meteo Marine · NDBC / CDIP
+          buoys · NOAA CO-OPS tides.
         </div>
         {/* Which commit is actually running. Production once sat three commits
             stale with nothing in the UI to say so; this is the one-glance answer.

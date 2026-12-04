@@ -1,13 +1,22 @@
 import Panel, { ResourceState } from './Panel.jsx';
 import { pickGridValue, nearestHourIndex } from '../lib/diagnostics.js';
-import { fmt, mToFt } from '../lib/units.js';
+import { display } from '../lib/units.js';
 import { TAHOE_LAKE_FT, isTahoeArea } from '../lib/locations.js';
-import { passesByElevation } from '../lib/passes.js';
+import { useUnits } from '../lib/unitsContext.jsx';
+import { bestHourly } from '../lib/modelSuite.js';
 
-// Snowfall, snow depth, and snow/freezing level — Open-Meteo GFS hourly + NWS
-// gridpoint snowfallAmount/snowLevel. For Tahoe, compares snow level to lake
-// level (6,225 ft) and the major passes.
-export default function Snow({ gfs, grid, location }) {
+// Snow — the slimmed panel. The snow-level TIMELINE moved to the meteogram's
+// snow lane (official line, derived dashed fallback, pass reference lines and
+// crossing times). What stays: amounts, depth, freezing level, NWS snowfall,
+// daily totals, and the pass table — which now reads the SAME merged snow level
+// the meteogram draws (official wherever NWS has it), for the passes within
+// 40 mi of the location (passesNear, from passes.js — the only place pass
+// elevations live).
+
+const FT = 3.28084;
+
+export default function Snow({ gfs, grid, location, layer }) {
+  const { system } = useUnits();
   const data = gfs?.data;
   let body = null;
 
@@ -19,11 +28,7 @@ export default function Snow({ gfs, grid, location }) {
     const snow18cm = (h.snowfall || []).slice(i, i18).reduce((a, b) => a + (b || 0), 0);
     const depthM = h.snow_depth?.[i] ?? null;
     const fzM = h.freezing_level_height?.[i] ?? null;
-
-    // Is anything actually falling in this window? Gates the snow-level context
-    // below — a rain/snow line is meaningless without precipitation.
-    const precip18mm = (h.precipitation || []).slice(i, i18).reduce((a, b) => a + (b || 0), 0);
-    const precipExpected = precip18mm >= 0.2 || snow18cm >= 0.1;
+    const snowAmt = grid?.data ? pickGridValue(grid.data, 'snowfallAmount') : null; // mm of snow
 
     // Daily snowfall totals (cm) from the model.
     const daily = {};
@@ -33,22 +38,13 @@ export default function Snow({ gfs, grid, location }) {
     }
     const days = Object.entries(daily).filter(([, v]) => v > 0.05);
 
-    // NWS gridpoint snow fields.
-    const snowLevel = grid?.data ? pickGridValue(grid.data, 'snowLevel') : null;
-    const snowAmt = grid?.data ? pickGridValue(grid.data, 'snowfallAmount') : null;
-
-    // Snow level (ft) — prefer NWS snowLevel, fall back to GFS freezing level.
-    const snowLevelFt = snowLevel?.value != null ? mToFt(snowLevel.value) : fzM != null ? mToFt(fzM) : null;
-    const snowLevelSrc = snowLevel?.value != null ? 'NWS snow level' : 'GFS freezing level (proxy)';
-
     body = (
       <>
         <div className="diag-grid">
-          <Metric label="Snow next 18h" value={fmt(snow18cm / 2.54, 1)} unit="in" />
-          <Metric label="Current snow depth" value={depthM != null ? fmt(depthM * 39.37, 1) : null} unit="in" />
-          <Metric label="Snow level" value={snowLevelFt != null ? Math.round(snowLevelFt).toLocaleString() : null} unit="ft" sub={snowLevelSrc} />
-          <Metric label="Freezing level" value={fzM != null ? Math.round(mToFt(fzM)).toLocaleString() : null} unit="ft" />
-          <Metric label="NWS snowfall (period)" value={snowAmt?.value != null ? fmt(snowAmt.value / 25.4, 1) : null} unit="in" />
+          <Metric label="Snow next 18 h (GFS)" value={display('snowDepth', snow18cm, system)} />
+          <Metric label="Current snow depth (GFS)" value={depthM != null ? display('snowDepth', depthM * 100, system) : null} />
+          <Metric label="Freezing level (GFS)" value={fzM != null ? display('height', fzM, system) : null} />
+          <Metric label="NWS snowfall (period)" value={snowAmt?.value != null ? display('snowDepth', snowAmt.value / 10, system) : null} />
         </div>
 
         {days.length > 0 && (
@@ -59,70 +55,86 @@ export default function Snow({ gfs, grid, location }) {
                 <Metric
                   key={day}
                   label={new Date(day + 'T12:00').toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}
-                  value={fmt(cm / 2.54, 1)}
-                  unit="in"
+                  value={display('snowDepth', cm, system)}
                 />
               ))}
             </div>
           </>
         )}
 
-        {isTahoeArea(location.lat, location.lon) && snowLevelFt != null && (
-          <>
-            <div className="diag-section-title">Tahoe snow-level context</div>
-            {/* GATE: the pass-by-pass snow/rain table describes what precipitation
-                WOULD do. Showing "🌧 rain" beside every pass on a dry day reads as
-                a forecast of rain. When nothing is falling, state the level as
-                the hypothetical it is and drop the per-pass verdicts. */}
-            {precipExpected ? (
-              <>
-                <div className="snow-context">
-                  <SnowRow name={`Lake level (${TAHOE_LAKE_FT.toLocaleString()} ft)`} ft={TAHOE_LAKE_FT} snowLevelFt={snowLevelFt} />
-                  {passesByElevation().map((p) => (
-                    <SnowRow
-                      key={p.id}
-                      name={`${p.displayName} (${p.route}, ${p.elevationFt.toLocaleString()} ft)`}
-                      ft={p.elevationFt}
-                      snowLevelFt={snowLevelFt}
-                    />
-                  ))}
-                </div>
-                <div className="obs-note">
-                  Snow level ≈ {Math.round(snowLevelFt).toLocaleString()} ft: locations at/above it see snow; below it, rain.
-                </div>
-              </>
-            ) : (
-              <div className="obs-note">
-                Snow level would sit near {Math.round(snowLevelFt).toLocaleString()} ft, but no precipitation is modeled in
-                this window — no rain/snow line applies right now.
-              </div>
-            )}
-          </>
-        )}
+        <PassTable layer={layer} location={location} system={system} />
       </>
     );
   }
 
   return (
-    <Panel title="Snow" sub="Open-Meteo GFS + NWS gridpoint">
+    <Panel title="Snow" sub="amounts · depth · freezing level · passes">
       <ResourceState resource={gfs}>{body}</ResourceState>
     </Panel>
   );
 }
 
-function Metric({ label, value, unit, sub }) {
-  if (value == null) {
-    return (
-      <div className="metric na">
-        <div className="m-label">{label}</div>
-        <div className="m-value">n/a</div>
-      </div>
-    );
-  }
+function PassTable({ layer, location, system }) {
+  const passes = layer?.passes || [];
+  const tahoe = isTahoeArea(location.lat, location.lon);
+  if (!passes.length && !tahoe) return null;
+
+  const series = layer?.snowLevel?.series?.ok ? layer.snowLevel.series.value : [];
+  const now = layer?.now ?? Date.now();
+  const H = 3600_000;
+  const cur = series.find((p) => p.t <= now && p.t + H > now) ?? null;
+  // Next 18 h of the merged series: a level exists only where NWS publishes one
+  // or (derived) where precipitation falls within ±3 h — so an empty window
+  // means no rain/snow line applies, and the per-pass verdicts are withheld.
+  const ahead = series.filter((p) => p.t >= now - H && p.t < now + 18 * H && p.ft != null);
+  // Same gate as before the revamp (≥ 0.2 mm in 18 h), now on the
+  // freshest-run hours the meteogram plots rather than GFS alone.
+  const wet = layer?.suite?.ok
+    ? bestHourly(layer.suite.value)
+        .filter((x) => x.t >= now - H && x.t < now + 18 * H)
+        .reduce((sum, x) => sum + (x.pick?.h.precip ?? 0), 0) >= 0.2
+    : false;
+  const level = cur?.ft ?? ahead[0]?.ft ?? null;
+  const src = cur?.ft != null ? cur.source : ahead[0]?.source;
+  const elev = (ft) => display('elevation', ft / FT, system);
+
+  const rows = [
+    ...(tahoe ? [{ id: 'lake', name: 'Lake level', ft: TAHOE_LAKE_FT }] : []),
+    ...passes.map((p) => ({ id: p.id, name: `${p.displayName} (${p.route})`, ft: p.elevationFt })),
+  ];
+
   return (
-    <div className="metric">
+    <>
+      <div className="diag-section-title">Passes within 40 mi — snow level now</div>
+      {level == null ? (
+        <div className="obs-note">No snow level for this hour ({cur?.reason ?? 'unavailable'}). The meteogram’s snow lane shows when one applies.</div>
+      ) : !wet ? (
+        <div className="obs-note">
+          Snow level would sit near {display('height', level / FT, system)} ({src}), but no model shows precipitation in the next
+          18 h — no rain/snow line applies right now.
+        </div>
+      ) : (
+        <>
+          <div className="snow-context">
+            {rows.map((r) => (
+              <SnowRow key={r.id} name={`${r.name}, ${elev(r.ft)}`} ft={r.ft} snowLevelFt={level} />
+            ))}
+          </div>
+          <div className="obs-note">
+            Snow level ≈ {display('height', level / FT, system)} ({src === 'derived' ? 'derived — NWS has no value this hour' : 'official NWS'}): at or above
+            it, snow; below it, rain. Crossing times are on the meteogram.
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
+function Metric({ label, value, sub }) {
+  return (
+    <div className={`metric${value == null ? ' na' : ''}`}>
       <div className="m-label">{label}</div>
-      <div className="m-value">{value}{unit ? <span className="m-unit"> {unit}</span> : null}</div>
+      <div className="m-value">{value ?? 'n/a'}</div>
       {sub ? <div className="m-sub">{sub}</div> : null}
     </div>
   );

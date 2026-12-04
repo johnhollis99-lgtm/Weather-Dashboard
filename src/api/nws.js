@@ -260,13 +260,22 @@ export async function getLatestObservation(observationStationsUrl, lat, lon) {
 export async function getActiveAlerts(lat, lon) {
   const url = `${NWS_BASE}/alerts/active?point=${lat.toFixed(4)},${lon.toFixed(4)}`;
   const json = await getJSON(url);
+  // Raw fields only — tiering, qualifiers and the fail-safe rules live in
+  // src/lib/alerts.js (parseAlert), which is tested against recorded alerts.
   return (json.features || []).map((f) => ({
     id: f.id,
     event: f.properties.event,
     severity: f.properties.severity,
+    certainty: f.properties.certainty,
+    urgency: f.properties.urgency,
+    messageType: f.properties.messageType,
     headline: f.properties.headline,
+    nwsHeadline: f.properties.parameters?.NWSheadline?.[0] ?? null,
+    vtec: f.properties.parameters?.VTEC ?? [],
     description: f.properties.description,
+    instruction: f.properties.instruction,
     onset: f.properties.onset,
+    ends: f.properties.ends,
     expires: f.properties.expires,
     areaDesc: f.properties.areaDesc,
   }));

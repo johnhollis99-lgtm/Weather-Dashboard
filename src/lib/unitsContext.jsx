@@ -1,10 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { DEFAULT_SYSTEM } from './units.js';
+import { SYSTEM_KEY, migrateUnitPrefs } from './unitPrefs.js';
 
 // App-wide display unit system ('imperial' | 'metric'). Imperial is the default
 // (US audience). The choice is display-only — all physics stays SI — and is
 // persisted so it survives reloads. See src/lib/units.js for the registry.
-const STORAGE_KEY = 'wx.unitSystem';
+// Wind follows the system: imperial → mph, metric → m/s (see unitPrefs.js).
+const STORAGE_KEY = SYSTEM_KEY;
 
 const UnitsContext = createContext({
   system: DEFAULT_SYSTEM,

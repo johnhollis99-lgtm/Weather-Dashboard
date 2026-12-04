@@ -1,4 +1,6 @@
-// Open-Meteo geocoding — free-text place search (CORS-friendly).
+// Place lookup, both keyless and CORS-friendly (browser-direct):
+//   searchPlaces   — Open-Meteo geocoding (free-text → places)
+//   reverseGeocode — BigDataCloud reverse-geocode-client (coords → "City, State")
 
 // Reverse geocode (coords → place name) via BigDataCloud's keyless,
 // CORS-enabled client endpoint. Returns "City, State" or null on failure.
@@ -27,6 +29,9 @@ export async function searchPlaces(query) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Geocoding ${res.status}`);
   const json = await res.json();
+  // Open-Meteo reports some failures as HTTP 200 + { error: true, reason }.
+  // That is a failed search, not an empty one; the picker shows them differently.
+  if (json.error) throw new Error(json.reason || 'Geocoding error');
   return (json.results || []).map((r) => ({
     name: r.name,
     lat: r.latitude,

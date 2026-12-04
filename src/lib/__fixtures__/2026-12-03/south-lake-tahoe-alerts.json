@@ -1,0 +1,29 @@
+{
+ "features": [
+  {
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.287bf7c3c6faba25ed83313ce7aef91178eeee77.001.1",
+   "properties": {
+    "event": "Winter Weather Advisory",
+    "severity": "Moderate",
+    "certainty": "Likely",
+    "urgency": "Expected",
+    "messageType": "Update",
+    "headline": "Winter Weather Advisory issued December 3 at 1:40PM PST until December 4 at 4:00AM PST by NWS Reno NV",
+    "description": "* CHANGES...Updated expected additional snowfall totals.\n\n* WHAT...Snow. Snow accumulations between 3 to 6 inches above 7000\nft. Additional snow accumulations of 1 to 3 inches below 7000 ft.\nWinds gusting as high as 65 mph along the Sierra crest.\n\n* WHERE...Greater Lake Tahoe Area.\n\n* WHEN...Until 4 AM PST Friday.\n\n* IMPACTS...Plan on slippery road conditions. The hazardous\nconditions will impact the Thursday evening commute.",
+    "instruction": "Slow down and use caution while traveling. The latest road conditions\nfor the state you are calling from can be obtained by calling 5 1 1.",
+    "onset": "2026-12-03T13:40:00-08:00",
+    "ends": "2026-12-04T04:00:00-08:00",
+    "expires": "2026-12-04T01:45:00-08:00",
+    "areaDesc": "Greater Lake Tahoe Area; Greater Lake Tahoe Area",
+    "parameters": {
+     "NWSheadline": [
+      "WINTER WEATHER ADVISORY REMAINS IN EFFECT UNTIL 4 AM PST FRIDAY"
+     ],
+     "VTEC": [
+      "/O.CON.KREV.WW.Y.0014.000000T0000Z-261204T1200Z/"
+     ]
+    }
+   }
+  }
+ ]
+}

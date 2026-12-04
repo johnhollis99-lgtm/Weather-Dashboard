@@ -15,6 +15,7 @@ export default function Section({
   children,
   collapsible = false,
   defaultOpen = true,
+  summary = null, // one line shown in the head while collapsed
 }) {
   const headingId = useId();
   const storageKey = `wx.section.${id}`;
@@ -51,6 +52,11 @@ export default function Section({
           {kicker && <span className="wx-section-kicker">{kicker}</span>}
         </div>
         {note && <p className="wx-section-note">{note}</p>}
+        {collapsible && !open && summary && (
+          <p className="wx-section-summary" aria-live="polite">
+            {summary}
+          </p>
+        )}
         {collapsible && (
           <button
             type="button"

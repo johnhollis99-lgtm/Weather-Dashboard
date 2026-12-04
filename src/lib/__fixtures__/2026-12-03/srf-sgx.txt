@@ -1,0 +1,93 @@
+
+000
+FZUS56 KSGX 032114
+SRFSGX
+
+Surf Zone Forecast
+National Weather Service San Diego CA
+114 PM PST Thu Dec 3 2026
+
+CAZ552-041115-
+Orange County Coastal Areas-
+114 PM PST Thu Dec 3 2026
+
+...OBSERVED TIDES ARE 1.1 TO 1.2 FEET ABOVE ASTRONOMICAL TIDE PREDICTIONS...
+
+...BEACH HAZARDS STATEMENT THROUGH 3 PM SATURDAY...
+...HIGH RIP CURRENT RISK...
+
+.THIS AFTERNOON THROUGH FRIDAY...
+Rip Current Risk*.............High.
+Surf Height...................3 to 6 feet.
+Thunderstorm Potential........None expected.
+Water Temperature.............70 to 72 degrees.
+Astronomical Tides............
+        Newport Beach.........High 5.6 feet (MLLW) 05:49 AM PST.
+                              Low 0.2 feet (MLLW) 12:51 PM PST.
+                              High 3.5 feet (MLLW) 06:54 PM PST.
+                              Low 1.7 feet (MLLW) 11:53 PM PST.
+Remarks.......................West swell from 280 degrees.
+
+.SATURDAY...
+Rip Current Risk*.............High.
+Surf Height...................3 to 6 feet.
+Thunderstorm Potential........None expected.
+Astronomical Tides............
+        Newport Beach.........High 5.8 feet (MLLW) 06:21 AM PST.
+                              Low -0.2 feet (MLLW) 01:32 PM PST.
+                              High 3.5 feet (MLLW) 07:48 PM PST.
+Remarks.......................West swell from 280 degrees.
+
+
+&&
+
+Rip Current Risks:
+* Low Risk - Life threatening rip currents are unlikely but still could occur.
+* Moderate Risk - Life threatening rip currents are possible.
+* High Risk - Life threatening rip currents are likely.
+
+$$
+
+
+CAZ043-041115-
+San Diego County Coastal Areas-
+114 PM PST Thu Dec 3 2026
+
+...OBSERVED TIDES ARE 1.1 TO 1.2 FEET ABOVE ASTRONOMICAL TIDE PREDICTIONS...
+
+...BEACH HAZARDS STATEMENT THROUGH 3 PM SATURDAY...
+...HIGH RIP CURRENT RISK...
+
+.THIS AFTERNOON THROUGH FRIDAY...
+Rip Current Risk*.............High.
+Surf Height...................3 to 6 feet. Sets to 7 feet.
+Thunderstorm Potential........None expected.
+Water Temperature.............71 to 73 degrees.
+Astronomical Tides............
+        La Jolla..............High 5.5 feet (MLLW) 05:45 AM PST.
+                              Low 0.2 feet (MLLW) 12:45 PM PST.
+                              High 3.4 feet (MLLW) 06:50 PM PST.
+                              Low 1.7 feet (MLLW) 11:46 PM PST.
+Remarks.......................West swell from 280 degrees.
+
+.SATURDAY...
+Rip Current Risk*.............High.
+Surf Height...................4 to 7 feet.
+Thunderstorm Potential........None expected.
+Astronomical Tides............
+        La Jolla..............High 5.7 feet (MLLW) 06:17 AM PST.
+                              Low -0.1 feet (MLLW) 01:27 PM PST.
+                              High 3.4 feet (MLLW) 07:45 PM PST.
+Remarks.......................West swell from 280 degrees.
+
+
+&&
+
+Rip Current Risks:
+* Low Risk - Life threatening rip currents are unlikely but still could occur.
+* Moderate Risk - Life threatening rip currents are possible.
+* High Risk - Life threatening rip currents are likely.
+
+$$
+
+CO

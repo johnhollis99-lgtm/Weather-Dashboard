@@ -17,7 +17,12 @@
 // Display strings are imperial (°F, ft, in); the threshold logic stays in SI.
 // (CAPE/CIN remain J/kg and lapse rates °C/km — no standard imperial form.)
 
-import { deltaCToF, feet, mmToIn } from './units.js';
+import { DEFAULT_SYSTEM, deltaCToF, display, feet, mmToIn } from './units.js';
+
+// Wind speeds in prose go through the units registry (mph / m/s), never a
+// hard-coded unit. Inputs here are mph (ingredients) or km/h (summaries).
+const windFromMph = (mph, system = DEFAULT_SYSTEM) => display('windSurface', mph / 2.236936, system);
+const windFromKmh = (kmh, system = DEFAULT_SYSTEM) => display('windSurface', kmh / 3.6, system);
 import { assessIngredients } from './ingredients.js';
 import { atLeast, WETTING_RAIN_MM } from './thresholds.js';
 
@@ -234,7 +239,7 @@ function ventilation(rate, ing) {
   return f('Ventilation', level, 'Ventilation / smoke potential', desc);
 }
 
-function fireWeather(haines, dewpointDepression, ventilationRate, ing) {
+function fireWeather(haines, dewpointDepression, ventilationRate, ing, system) {
   if (haines == null) return null;
   let level = LEVELS.info;
   let desc;
@@ -271,7 +276,7 @@ function fireWeather(haines, dewpointDepression, ventilationRate, ing) {
     desc += ` Combined with dry low levels (DD ${deltaCToF(dewpointDepression).toFixed(0)} °F), expect rapid fuel drying.`;
   }
   if (ing.breezy) {
-    desc += ` Winds to ~${Math.round(ing.maxWindMph)} mph add a spread component.`;
+    desc += ` Winds to ~${windFromMph(ing.maxWindMph, system)} add a spread component.`;
   }
   return f('Fire weather', level, 'Fire weather (Haines)', desc);
 }
@@ -390,7 +395,7 @@ function synthesize(diag, ing) {
 const MPH = (kmh) => (kmh == null ? null : kmh * 0.621371);
 const bump = (lvl) => (lvl === 'Low' || lvl === 'None' ? 'Moderate' : lvl === 'Moderate' ? 'High' : 'High');
 
-export function assessHazards(diag, sum) {
+export function assessHazards(diag, sum, { system = DEFAULT_SYSTEM } = {}) {
   const g = diag?.gfs || {};
   const d = diag?.derived || {};
   const nws = diag?.nws || {};
@@ -464,7 +469,7 @@ export function assessHazards(diag, sum) {
     const downburst = cape >= 500 && dd != null && dd >= 14;
     if (downburst && level !== 'High') level = bump(level);
     const reason =
-      `${gustMph != null ? `gusts to ~${Math.round(gustMph)} mph` : 'gust data unavailable'}` +
+      `${gustMph != null ? `gusts to ~${windFromKmh(s.maxGustKmh, system)}` : 'gust data unavailable'}` +
       `${downburst ? '; convective downburst potential (unstable + dry sub-cloud layer)' : ''}.`;
     out.push({ hazard: 'Gusty / downburst winds', level, pct, reason });
   }
@@ -502,7 +507,7 @@ export function assessHazards(diag, sum) {
     const reason =
       `${haines != null ? `Haines ${Math.round(haines)}` : 'Haines n/a'}` +
       `${minRH != null ? `, min RH ${Math.round(minRH)}%` : ''}` +
-      `${windMph != null ? `, winds to ${Math.round(windMph)} mph` : ''}` +
+      `${windMph != null ? `, winds to ${windFromKmh(s.maxWindKmh, system)}` : ''}` +
       `${noRain ? ', dry' : ', wetting rain expected'}.`;
     out.push({ hazard: 'Fire weather', level, pct, reason });
   }
@@ -513,7 +518,7 @@ export function assessHazards(diag, sum) {
 // ---------------------------------------------------------------------------
 // Top-of-dashboard briefing — plain-language synthesis of everything.
 // ---------------------------------------------------------------------------
-export function briefing({ diag, hazards, sum, confidence, obs, location, alerts, date }) {
+export function briefing({ diag, hazards, sum, confidence, obs, location, alerts, date, system = DEFAULT_SYSTEM }) {
   if (!diag) return null;
   const s = sum || {};
   const parts = {};
@@ -532,7 +537,7 @@ export function briefing({ diag, hazards, sum, confidence, obs, location, alerts
   if (s.maxPoP != null) o.push(`peak precip probability ${Math.round(s.maxPoP)}%`);
   if (s.totalPrecipMm != null && s.totalPrecipMm >= 0.5) o.push(`~${mmToIn(s.totalPrecipMm).toFixed(2)}″ total QPF`);
   if (s.totalSnowCm != null && s.totalSnowCm >= 0.3) o.push(`~${(s.totalSnowCm / 2.54).toFixed(1)}″ snow`);
-  if (s.maxGustKmh != null) o.push(`gusts to ${Math.round(MPH(s.maxGustKmh))} mph`);
+  if (s.maxGustKmh != null) o.push(`gusts to ${windFromKmh(s.maxGustKmh, system)}`);
   parts.outlook =
     o.length > 0
       ? `Over the next ${s.hours || 18} hours: ${o.join(', ')}.`
@@ -566,7 +571,7 @@ export function briefing({ diag, hazards, sum, confidence, obs, location, alerts
 // they are absent lift is "unknown", which the gates treat as "not present" —
 // the narrative then declines to make precipitation claims rather than
 // inventing them.
-export function analyze(diag, sum, location, date) {
+export function analyze(diag, sum, location, date, { system = DEFAULT_SYSTEM } = {}) {
   if (!diag) return { findings: [], synthesis: 'No diagnostics available yet.' };
   const g = diag.gfs || {};
   const d = diag.derived || {};
@@ -581,7 +586,7 @@ export function analyze(diag, sum, location, date) {
     moisture(d.pwatIn, d.dewpointDepression, ing),
     mixing(g.blHeight, nws.mixingHeight?.value, ing),
     ventilation(d.ventilationRate, ing),
-    fireWeather(nws.hainesIndex?.value, d.dewpointDepression, d.ventilationRate, ing),
+    fireWeather(nws.hainesIndex?.value, d.dewpointDepression, d.ventilationRate, ing, system),
   ].filter(Boolean);
 
   return { findings, synthesis: synthesize(diag, ing), ingredients: ing };

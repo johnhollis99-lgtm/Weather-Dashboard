@@ -1,0 +1,155 @@
+
+000
+FZUS56 KLOX 032032
+SRFLOX
+
+Surf Zone Forecast
+National Weather Service Los Angeles/Oxnard
+1232 PM PST Thu Dec 3 2026
+
+CAZ362-364-041400-
+Malibu Coast-
+Los Angeles County Beaches-
+1232 PM PST Thu Dec 3 2026
+
+...BEACH HAZARDS STATEMENT FROM 10 PM THIS EVENING THROUGH 3 PM SATURDAY...
+...HIGH RIP CURRENT RISK...
+
+.THIS AFTERNOON THROUGH FRIDAY...
+Rip Current Risk*.............High.
+Surf Height...................3 to 5 feet. Local sets to 6 feet.
+Thunderstorm Potential........None expected.
+Water Temperature.............70 to 72 degrees.
+Astronomical Tides............High 5.7 feet (MLLW) 05:49 AM PST.
+                              Low 0.2 feet (MLLW) 12:49 PM PST.
+                              High 3.6 feet (MLLW) 06:54 PM PST.
+                              Low 1.8 feet (MLLW) 11:52 PM PST.
+Remarks.......................West swell.
+
+.SATURDAY...
+Rip Current Risk*.............High.
+Surf Height...................3 to 5 feet. Local sets to 6 feet. 
+Thunderstorm Potential........None expected.
+Astronomical Tides............High 6.0 feet (MLLW) 06:21 AM PST.
+                              Low -0.1 feet (MLLW) 01:30 PM PST.
+                              High 3.6 feet (MLLW) 07:49 PM PST.
+Remarks.......................West swell.
+
+&&
+
+Rip Current Risks:
+* Low Risk - Life threatening rip currents are unlikely but still could occur.
+* Moderate Risk - Life threatening rip currents are possible.
+* High Risk - Life threatening rip currents are likely.
+
+$$
+
+CAZ354-041400-
+Ventura County Beaches-
+1232 PM PST Thu Dec 3 2026
+
+...HIGH SURF ADVISORY FROM THIS EVENING THROUGH 3 PM SATURDAY...
+...HIGH RIP CURRENT RISK...
+
+.THIS AFTERNOON THROUGH FRIDAY...
+Rip Current Risk*.............Moderate.
+Surf Height...................2 to 4 feet, building to 4 to 7 feet
+                              with local sets to 9 feet tonight and
+                              Friday.
+Thunderstorm Potential........None expected.
+Water Temperature.............64 to 68 degrees.
+Astronomical Tides............High 5.6 feet (MLLW) 05:53 AM PST.
+                              Low 0.2 feet (MLLW) 12:55 PM PST.
+                              High 3.5 feet (MLLW) 07:00 PM PST.
+                              Low 1.8 feet (MLLW) 11:56 PM PST.
+Remarks.......................West swell.
+
+.SATURDAY...
+Rip Current Risk*.............High.
+Surf Height...................4 to 7 feet. Local sets to 9 feet. 
+Thunderstorm Potential........None expected.
+Astronomical Tides............High 5.8 feet (MLLW) 06:25 AM PST.
+                              Low -0.2 feet (MLLW) 01:37 PM PST.
+                              High 3.5 feet (MLLW) 07:54 PM PST.
+Remarks.......................West swell.
+
+&&
+
+Rip Current Risks:
+* Low Risk - Life threatening rip currents are unlikely but still could occur.
+* Moderate Risk - Life threatening rip currents are possible.
+* High Risk - Life threatening rip currents are likely.
+
+$$
+
+CAZ349-350-041400-
+Santa Barbara County Southwestern Coast-
+Santa Barbara County Southeastern Coast-
+1232 PM PST Thu Dec 3 2026
+
+...BEACH HAZARDS STATEMENT FROM 10 PM THIS EVENING THROUGH 3 PM SATURDAY...
+...HIGH RIP CURRENT RISK...
+
+.THIS AFTERNOON THROUGH FRIDAY...
+Rip Current Risk*.............High.
+Surf Height...................3 to 5 feet.
+Thunderstorm Potential........None expected.
+Water Temperature.............Around 71 degrees.
+Astronomical Tides............High 5.6 feet (MLLW) 06:05 AM PST.
+                              Low 0.2 feet (MLLW) 01:12 PM PST.
+                              High 3.4 feet (MLLW) 07:19 PM PST.
+Remarks.......................West swell.
+
+.SATURDAY...
+Rip Current Risk*.............High.
+Surf Height...................3 to 5 feet.
+Thunderstorm Potential........None expected.
+Astronomical Tides............Low 1.9 feet (MLLW) 12:06 AM PST.
+                              High 5.8 feet (MLLW) 06:38 AM PST.
+                              Low -0.2 feet (MLLW) 01:56 PM PST.
+                              High 3.4 feet (MLLW) 08:17 PM PST.
+Remarks.......................West swell.
+
+&&
+
+Rip Current Risks:
+* Low Risk - Life threatening rip currents are unlikely but still could occur.
+* Moderate Risk - Life threatening rip currents are possible.
+* High Risk - Life threatening rip currents are likely.
+
+$$
+
+CAZ340-346-041400-
+San Luis Obispo County Beaches-
+Santa Barbara Central Coast Beaches-
+1232 PM PST Thu Dec 3 2026
+
+...COASTAL FLOOD ADVISORY FROM 10 PM THURSDAY THROUGH 3 PM SATURDAY...
+...HIGH SURF ADVISORY FROM 10 PM THURSDAY THROUGH 3 PM SATURDAY...
+
+.THIS AFTERNOON THROUGH FRIDAY...
+Surf Height...................8 to 12 feet. Local sets to 14 feet.
+Thunderstorm Potential........None expected.
+Water Temperature.............65 to 68 degrees.
+Astronomical Tides............High 5.7 feet (MLLW) 06:26 AM PST.
+                              Low 0.3 feet (MLLW) 01:33 PM PST.
+                              High 3.5 feet (MLLW) 07:42 PM PST.
+Remarks.......................West swell.
+
+.SATURDAY...
+Surf Height...................8 to 12 feet. Local sets to 14 feet. 
+Thunderstorm Potential........None expected.
+Astronomical Tides............Low 2.0 feet (MLLW) 12:29 AM PST.
+                              High 5.9 feet (MLLW) 06:58 AM PST.
+                              Low -0.1 feet (MLLW) 02:15 PM PST.
+                              High 3.6 feet (MLLW) 08:41 PM PST.
+Remarks.......................West swell.
+
+&&
+
+Rip Current Risks:
+* Low Risk - Life threatening rip currents are unlikely but still could occur.
+* Moderate Risk - Life threatening rip currents are possible.
+* High Risk - Life threatening rip currents are likely.
+
+$$

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Panel from './Panel.jsx';
 import { goesSectorConfig } from '../lib/locations.js';
-import { evaluateStaleness } from '../lib/radar.js';
+import { evaluateStaleness } from '../lib/staleness.js';
 import {
   DURATION_PRESETS,
   FULL_DISK,
@@ -34,19 +34,17 @@ import {
 // Frame addressing, the per-view scan cadences, and why the loop is computed
 // rather than read from the CDN's directory index all live in lib/goes.js.
 //
-// Structurally this mirrors RadarPanel: hold the whole window before offering
-// Play, then animate by swapping opacity on already-resident frames so stepping
-// and scrubbing never touch the network. Two differences worth naming:
+// Hold the whole window before offering Play, then animate by swapping opacity
+// on already-resident frames so stepping and scrubbing never touch the network.
 //
-//   • No cache-busting. IEM's radar URLs are RELATIVE offsets, identical from
-//     one refresh tick to the next, so radar MUST bust the cache or its loop
-//     silently stops advancing. A GOES frame URL contains its own timestamp and
-//     its bytes never change, so cache hits are the point rather than the enemy:
+//   • No cache-busting. A GOES frame URL contains its own timestamp and its
+//     bytes never change, so cache hits are the point rather than the enemy:
 //     a refresh tick re-uses the eleven frames it already has and fetches only
-//     the newly published one.
+//     the newly published one. (Imagery addressed by RELATIVE offsets — "now
+//     minus N" — would have to bust the cache or its loop silently stops
+//     advancing; that is not this case.)
 //   • Frame times are OBSERVED. The stamp is part of the URL we asked for, so a
-//     frame that loaded has proven its own valid time. Radar's IEM frames can
-//     only ever be 'derived', and are labelled so.
+//     frame that loaded has proven its own valid time.
 
 const BANDS = [
   { code: 'GEOCOLOR', label: 'GeoColor' },
@@ -83,7 +81,7 @@ const MIN_LOOP_FRAMES = 3;
 // steps. missingTolerance owns it, and still comes out at exactly 2 for the
 // twelve-frame native window this used to hardcode.
 
-// Live media-query hook, matching RadarPanel and WindDial: a preference change
+// Live media-query hook, matching WindDial: a preference change
 // is honoured without a reload.
 function usePrefersReducedMotion() {
   const [reduced, setReduced] = useState(() => {

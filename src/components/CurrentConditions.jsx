@@ -1,14 +1,13 @@
 import Panel, { ResourceState } from './Panel.jsx';
 import Sparkline from './Sparkline.jsx';
 import WindDial from './WindDial.jsx';
-import { displayParts, kmhToMs, windDir, localTime } from '../lib/units.js';
+import WindArrow from './WindArrow.jsx';
+import { compass8, displayParts, kmhToMs, localTime } from '../lib/units.js';
 import { useUnits } from '../lib/unitsContext.jsx';
-import { tempFill, textSafeOn } from '../lib/palette.js';
+import { aqiBand, readableOn, tempFill } from '../lib/palette.js';
+import LiveValue from './LiveValue.jsx';
+import { nearestHourIndex } from '../lib/diagnostics.js';
 import { seriesAround } from '../lib/series.js';
-
-// The card these values sit on — the reference background for any contrast
-// decision made at runtime (see the headline tint below).
-const CARD_BG = '#1a202a';
 
 // Current conditions. Headline number is the ACTUAL OBSERVED temperature from
 // the nearest reporting station — not the hour-0 forecast.
@@ -17,7 +16,7 @@ const CARD_BG = '#1a202a';
 // per-quantity registry in units.js, so the header's °F·ft / °C·m toggle
 // governs temperature, wind, pressure AND visibility. (This panel previously
 // hardcoded °F and mph, silently ignoring the toggle.)
-export default function CurrentConditions({ obs, forecast, points, gfs }) {
+export default function CurrentConditions({ obs, forecast, points, gfs, airQuality }) {
   const meta = points?.data;
   const sub = meta ? `${meta.city ?? ''}${meta.state ? ', ' + meta.state : ''}` : '';
   const cond = forecast?.data?.[0];
@@ -25,13 +24,13 @@ export default function CurrentConditions({ obs, forecast, points, gfs }) {
   return (
     <Panel title="Current Conditions" sub={sub} kind="official">
       <ResourceState resource={obs}>
-        {obs?.data && <Body o={obs.data} cond={cond} gfs={gfs} />}
+        {obs?.data && <Body o={obs.data} cond={cond} gfs={gfs} airQuality={airQuality} />}
       </ResourceState>
     </Panel>
   );
 }
 
-function Body({ o, cond, gfs }) {
+function Body({ o, cond, gfs, airQuality }) {
   const { system } = useUnits();
   const km = o.stationDistanceKm;
   const temp = displayParts('temperature', o.temperatureC, system);
@@ -45,22 +44,21 @@ function Body({ o, cond, gfs }) {
   const wTrend = seriesAround(g, 'wind_speed_10m');
   const pTrend = seriesAround(g, 'surface_pressure');
 
-  // The headline may carry its own ramp color, but ONLY where that specific
-  // stop is legible as text on this card — the ramp fails at both extremes, and
-  // tinting unconditionally would make the most extreme readings the least
-  // readable. Everything else falls back to --ink-value.
-  const headlineTint = textSafeOn(tempFill(o.temperatureC), CARD_BG, 4.5);
+  // The headline is display type with a fixed white → ice-blue gradient
+  // (index.css). It used to take the temperature-ramp color where that stop was
+  // legible; the ramp now lives only in the sparkline under it, so the biggest
+  // number on the page never changes hue with the reading.
 
   return (
     <>
       <div className="cc-main">
         {/* Signature: the station model. Sky cover in the centre disc, wind
-            barb on its shaft, temperature upper-left, dewpoint lower-left —
-            the plotting convention every forecaster already reads. */}
+            arrow + "SW 12 mph" to its right (the app's one wind glyph — no
+            knot barbs), temperature upper-left, dewpoint lower-left. */}
         <StationModel o={o} system={system} />
         <div className="cc-headline">
-          <div className="cc-temp" style={headlineTint ? { color: headlineTint } : undefined}>
-            {temp.num}
+          <div className="cc-temp">
+            <LiveValue value={temp.num} className="cc-temp-num" />
             <span className="cc-temp-unit">{temp.unit}</span>
           </div>
           <div className="cc-spark-slot">
@@ -75,6 +73,7 @@ function Body({ o, cond, gfs }) {
             )}
           </div>
           <div className="cc-cond">{o.textDescription || cond?.shortForecast || '—'}</div>
+          <AqiChip airQuality={airQuality} />
         </div>
 
         {/* Circular data gets a dial. Numbers stay as text inside it. */}
@@ -118,7 +117,7 @@ function Body({ o, cond, gfs }) {
           k="Wind"
           plain={
             o.windSpeedKmh != null
-              ? `${windDir(o.windDir)} ${displayParts('windSurface', kmhToMs(o.windSpeedKmh), system).text}`
+              ? `${compass8(o.windDir)} ${displayParts('windSurface', kmhToMs(o.windSpeedKmh), system).text}`
               : null
           }
           src={o.fieldSources?.windSpeedKmh}
@@ -168,17 +167,20 @@ function Body({ o, cond, gfs }) {
 // ---------------------------------------------------------------------------
 // Station model — meteorology's own glyph, five variables in one mark.
 // ---------------------------------------------------------------------------
-// Sky cover is drawn as the classic filled fraction of the centre disc; the
-// wind barb extends FROM the disc toward the direction the wind is coming from,
-// with standard 10 kt full barbs and 5 kt half barbs.
+// Sky cover is drawn as the classic filled fraction of the centre disc. Wind
+// is the app-wide arrow (points where it blows) with the FROM compass point and
+// mph beneath — the same glyph as the meteogram's wind lane. Knot barbs were
+// retired 2026-12-03.
 function StationModel({ o, system }) {
   const t = displayParts('temperature', o.temperatureC, system);
   const td = displayParts('temperature', o.dewpointC, system);
-  const knots = o.windSpeedKmh == null ? null : o.windSpeedKmh * 0.539957;
+  const ms = o.windSpeedKmh == null ? null : kmhToMs(o.windSpeedKmh);
+  const w = ms == null ? null : displayParts('windSurface', ms, system);
+  const calm = ms != null && ms < 0.45; // < 1 mph
   const dir = o.windDir;
   const cover = skyCover(o.textDescription);
 
-  const cx = 52;
+  const cx = 46;
   const cy = 44;
   const r = 13;
 
@@ -193,9 +195,34 @@ function StationModel({ o, system }) {
       {cover === 'few' && <path d={arcWedge(cx, cy, r, 90)} className="sm-fill" />}
       {cover !== 'clear' && <line x1={cx} y1={cy - r} x2={cx} y2={cy + r} className="sm-divider" />}
 
-      {/* Wind barb */}
-      {knots != null && dir != null && knots >= 1 && <WindBarb cx={cx} cy={cy} r={r} dir={dir} knots={knots} />}
-      {knots != null && knots < 1 && <circle cx={cx} cy={cy} r={r + 5} className="sm-calm" />}
+      {/* Wind arrow — points where it blows; label is where it comes FROM */}
+      {w && dir != null && !calm && (
+        <>
+          <WindArrow
+            cx={84}
+            cy={26}
+            dirFrom={dir}
+            len={9}
+            color="var(--ink-0)"
+            label={`${compass8(dir)} ${w.num}`}
+            labelDy={26}
+            fontSize={13}
+            strokeWidth={1.8}
+            title={`Wind from ${compass8(dir)} (${Math.round(dir)}°) at ${w.text}`}
+          />
+          <text x={84} y={66} textAnchor="middle" className="sm-wunit">
+            {w.unit}
+          </text>
+        </>
+      )}
+      {calm && (
+        <>
+          <circle cx={cx} cy={cy} r={r + 5} className="sm-calm" />
+          <text x={84} y={48} textAnchor="middle" className="sm-wunit">
+            calm
+          </text>
+        </>
+      )}
 
       {/* Temperature upper-left, dewpoint lower-left — plotting convention */}
       <text x={cx - r - 6} y={cy - 6} className="sm-temp" textAnchor="end">
@@ -210,7 +237,7 @@ function StationModel({ o, system }) {
 
 function stationModelLabel(o, t, td) {
   return `Station model: temperature ${t.text}, dewpoint ${td.text}, ${
-    o.windSpeedKmh != null ? `wind ${windDir(o.windDir)} ` : ''
+    o.windSpeedKmh != null ? `wind ${compass8(o.windDir)} ` : ''
   }${o.textDescription ? `, sky ${o.textDescription}` : ''}`;
 }
 
@@ -234,57 +261,6 @@ function arcWedge(cx, cy, r, deg) {
   return `M ${cx} ${cy} L ${cx} ${cy - r} A ${r} ${r} 0 ${large} 1 ${x} ${y} Z`;
 }
 
-// Standard barb: shaft points INTO the wind, 10 kt full barbs, 5 kt half.
-function WindBarb({ cx, cy, r, dir, knots }) {
-  const len = 26;
-  const rad = ((dir - 90) * Math.PI) / 180;
-  const ux = Math.cos(rad);
-  const uy = Math.sin(rad);
-  const x0 = cx + ux * r;
-  const y0 = cy + uy * r;
-  const x1 = cx + ux * (r + len);
-  const y1 = cy + uy * (r + len);
-
-  const marks = [];
-  let remaining = Math.round(knots / 5) * 5;
-  let pos = r + len;
-  const px = -uy; // perpendicular
-  const py = ux;
-  const step = 5;
-  while (remaining >= 10 && pos > r + 6) {
-    marks.push(
-      <line
-        key={`f${pos}`}
-        x1={cx + ux * pos}
-        y1={cy + uy * pos}
-        x2={cx + ux * (pos - 3) + px * 9}
-        y2={cy + uy * (pos - 3) + py * 9}
-        className="sm-barb"
-      />,
-    );
-    remaining -= 10;
-    pos -= step;
-  }
-  if (remaining >= 5 && pos > r + 4) {
-    marks.push(
-      <line
-        key="h"
-        x1={cx + ux * pos}
-        y1={cy + uy * pos}
-        x2={cx + ux * (pos - 2) + px * 5}
-        y2={cy + uy * (pos - 2) + py * 5}
-        className="sm-barb"
-      />,
-    );
-  }
-  return (
-    <>
-      <line x1={x0} y1={y0} x2={x1} y2={y1} className="sm-barb" />
-      {marks}
-    </>
-  );
-}
-
 // `src` names the station a value was composited from (or "derived from RH").
 // `spark` is a {values, nowIndex} window from series.js — every stat that has
 // hourly history carries one, so a number is never shown without its trend.
@@ -298,10 +274,10 @@ function Row({ k, q, si, system, plain, src, spark, sparkTint, sparkLabel }) {
         {empty ? (
           <span className="cc-na">—</span>
         ) : plain != null ? (
-          plain
+          <LiveValue value={plain} />
         ) : (
           <>
-            {parts.num}
+            <LiveValue value={parts.num} />
             {parts.unit ? <span className="m-unit"> {parts.unit}</span> : null}
           </>
         )}
@@ -321,5 +297,35 @@ function Row({ k, q, si, system, plain, src, spark, sparkTint, sparkLabel }) {
         )}
       </span>
     </div>
+  );
+}
+
+// AQI chip — the full Air Quality panel lives in "Wind, Snow & Air"; the Now
+// card keeps the one number people look for. Same source (Open-Meteo Air
+// Quality, US AQI, model) and the same EPA/AirNow official category fills as
+// that panel, label color auto-picked for contrast. Fixed-size slot while
+// loading so the card does not shift.
+function AqiChip({ airQuality }) {
+  const d = airQuality?.data;
+  const h = d?.hourly;
+  const i = h?.time?.length ? nearestHourIndex(h.time, d.utc_offset_seconds) : -1;
+  const aqi = i >= 0 ? h.us_aqi?.[i] : null;
+  if (aqi == null) {
+    return (
+      <span className="cc-aqi cc-aqi-empty" title={airQuality?.error ? `Air quality unavailable: ${airQuality.error}` : 'Air quality loading'}>
+        AQI —
+      </span>
+    );
+  }
+  const band = aqiBand(aqi);
+  return (
+    <a
+      className="cc-aqi"
+      href="#details"
+      style={{ background: band.fill, color: readableOn(band.fill) }}
+      title={`US AQI ${Math.round(aqi)} — ${band.label} (Open-Meteo Air Quality, model). Full panel in Wind, Snow & Air.`}
+    >
+      <span className="cc-aqi-k">AQI</span> <LiveValue value={Math.round(aqi)} className="cc-aqi-v" /> · {band.short || band.label}
+    </a>
   );
 }

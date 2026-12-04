@@ -189,19 +189,6 @@ body.wx-standalone #root { min-height: 100vh; }
 .wx-dash .cc-row .k { color: var(--text-dim); }
 .wx-dash .obs-note { color: var(--text-faint); font-size: 11px; margin-top: 10px; }
 
-/* ---- Hourly strip ---- */
-.wx-dash .hourly { display: flex; gap: 2px; overflow-x: auto; padding-bottom: 6px; }
-.wx-dash .hour {
-  min-width: 54px; text-align: center;
-  background: var(--bg-panel-2);
-  border: 1px solid var(--border);
-  border-radius: 6px; padding: 8px 4px;
-}
-.wx-dash .hour .h-time { font-size: 11px; color: var(--text-dim); }
-.wx-dash .hour .h-temp { font-size: 16px; font-weight: 600; margin: 4px 0; }
-.wx-dash .hour .h-pop { font-size: 11px; color: var(--accent); }
-.wx-dash .hour .h-bar { height: 3px; background: var(--accent); border-radius: 2px; margin-top: 4px; }
-
 /* ---- Diagnostics ---- */
 .wx-dash .diag-section-title { font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-faint); margin: 12px 0 6px; }
 .wx-dash .diag-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
@@ -289,9 +276,7 @@ body.wx-standalone #root { min-height: 100vh; }
 .wx-dash .finding.warn { border-color: var(--warn); background: var(--warn-bg); }
 .wx-dash .finding .f-title { font-weight: 600; margin-bottom: 2px; }
 
-/* ---- Map / images ---- */
-.wx-dash .map { height: 460px; width: 100%; border-radius: 8px; overflow: hidden; }
-.wx-dash .leaflet-container { background: #0b0f14; }
+/* ---- Images ---- */
 .wx-dash .img-frame {
   background: #05080b;
   border: 1px solid var(--border);
@@ -389,57 +374,7 @@ body.wx-standalone #root { min-height: 100vh; }
 .wx-dash .timeline { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
 .wx-dash .timeline input[type=range] { flex: 1; }
 .wx-dash .frame-label { font-size: 12px; color: var(--text-dim); min-width: 150px; }
-.wx-dash .frame-label .nowcast { color: var(--watch); }
 
-/* ---- Radar panel: source switcher, legend, frame provenance ---- */
-.wx-dash .radar-bar {
-  display: flex; align-items: center; justify-content: space-between;
-  gap: 10px; margin-bottom: 10px; flex-wrap: wrap;
-}
-.wx-dash .radar-sources { display: flex; gap: 6px; }
-.wx-dash .radar-src,
-.wx-dash .radar-legend-toggle {
-  font: inherit; font-size: 12px;
-  padding: 4px 10px;
-  color: var(--text-dim);
-  background: var(--bg-panel-2);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  cursor: pointer;
-}
-.wx-dash .radar-src:hover,
-.wx-dash .radar-legend-toggle:hover { color: var(--text); }
-.wx-dash .radar-src.is-active {
-  color: var(--bg);
-  background: var(--accent);
-  border-color: var(--accent);
-  font-weight: 600;
-}
-
-/* The scale is a KEY, not decoration: swatches carry the color, the dBZ number
-   carries the meaning, so it survives greyscale and color-blindness. */
-.wx-dash .radar-legend { margin-top: 10px; }
-.wx-dash .radar-legend-ramp { display: flex; gap: 0; }
-.wx-dash .radar-legend-band { flex: 1; min-width: 0; text-align: center; }
-.wx-dash .radar-legend-swatch { display: block; height: 12px; }
-.wx-dash .radar-legend-band:first-child .radar-legend-swatch { border-radius: 3px 0 0 3px; }
-.wx-dash .radar-legend-band:last-child .radar-legend-swatch { border-radius: 0 3px 3px 0; }
-.wx-dash .radar-legend-label {
-  display: block; margin-top: 3px;
-  font-size: 10px; color: var(--text-faint);
-  font-variant-numeric: tabular-nums;
-}
-.wx-dash .radar-legend-note { margin: 6px 0 0; font-size: 11px; color: var(--text-faint); }
-
-/* Frame time provenance. IEM publishes no product time, so its clock label is
-   computed from the device — flagged, never presented as observed. */
-.wx-dash .frame-basis {
-  font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em;
-  color: var(--text-faint);
-  border: 1px solid var(--border); border-radius: 3px;
-  padding: 0 4px; margin-left: 4px;
-  cursor: help;
-}
 .wx-dash .frame-label.is-stale { color: var(--warn); font-weight: 600; }
 .wx-dash .obs-note .muted { color: var(--text-faint); }
 
@@ -450,36 +385,6 @@ body.wx-standalone #root { min-height: 100vh; }
 .wx-dash .aqi-pollutants { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 14px; margin-top: 12px; font-size: 13px; }
 .wx-dash .spark { display: flex; align-items: flex-end; gap: 2px; height: 40px; margin-top: 10px; }
 .wx-dash .spark div { flex: 1; background: var(--accent); border-radius: 1px; min-height: 2px; }
-
-/* ---- Confidence ---- */
-.wx-dash .conf-day { margin-bottom: 12px; }
-.wx-dash .conf-head { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; }
-.wx-dash .conf-bar-track { position: relative; height: 16px; background: var(--bg-panel-2); border: 1px solid var(--border); border-radius: 8px; }
-.wx-dash .conf-bar-range { position: absolute; height: 100%; background: linear-gradient(90deg, var(--info), var(--watch)); border-radius: 8px; opacity: 0.5; }
-.wx-dash .conf-bar-mean { position: absolute; width: 2px; height: 100%; background: var(--text); }
-.wx-dash .conf-tag { font-size: 11px; padding: 1px 6px; border-radius: 4px; }
-.wx-dash .conf-tag.high { background: var(--good-bg); color: var(--good); }
-.wx-dash .conf-tag.med { background: var(--watch-bg); color: var(--watch); }
-.wx-dash .conf-tag.low { background: var(--warn-bg); color: var(--warn); }
-
-/* ---- Extended forecast ---- */
-.wx-dash .ext-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
-.wx-dash .ext-card { background: var(--bg-panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px; }
-.wx-dash .ext-card img { width: 48px; height: 48px; border-radius: 6px; float: right; }
-.wx-dash .ext-name { font-weight: 600; font-size: 13px; }
-.wx-dash .ext-temp { font-size: 20px; font-weight: 700; margin: 4px 0; }
-.wx-dash .ext-short { font-size: 12px; color: var(--text-dim); clear: both; }
-
-/* ---- Summary / briefing ---- */
-.wx-dash .summary-panel { border-color: var(--accent); }
-.wx-dash .summary-panel .panel-head { background: linear-gradient(90deg, #102530, var(--bg-panel-2)); }
-.wx-dash .briefing { font-size: 14px; line-height: 1.6; }
-.wx-dash .brief-setup { margin: 0 0 12px; font-size: 15px; }
-.wx-dash .brief-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-bottom: 12px; }
-.wx-dash .brief-block { background: var(--bg-panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
-.wx-dash .brief-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-faint); margin-bottom: 4px; }
-.wx-dash .brief-text { font-size: 13px; }
-.wx-dash .brief-watch { margin: 0; padding: 10px 12px; background: var(--watch-bg); border-left: 3px solid var(--watch); border-radius: 6px; font-size: 13px; }
 
 /* ---- Derived assessment banner ---- */
 .wx-dash .derived-banner { background: #1d1830; border: 1px solid #3a2f5a; border-left: 3px solid #a06cd5; border-radius: 6px; padding: 8px 12px; font-size: 12px; color: #c9b8e6; margin-bottom: 10px; }
@@ -495,6 +400,11 @@ body.wx-standalone #root { min-height: 100vh; }
 
 /* ---- Road embeds ---- */
 .wx-dash .road-frame { width: 100%; height: 520px; border: 1px solid var(--border); border-radius: 8px; background: #05080b; }
+/* The lead radar (Windy embed, col-8) beside satellite (col-4). 664 px brings
+   the panel level with the satellite panel at desktop width (measured: 637 px
+   panel at the default 520 vs. 783 px satellite), and it is taller than the
+   625 px radar panel it replaced. Sized from outside: WindyMaps is unchanged. */
+.wx-dash .imagery-radar .road-frame { height: 664px; }
 
 /* ---- Footer ---- */
 .wx-dash .footer { padding: 20px 18px 40px; color: var(--text-faint); font-size: 12px; line-height: 1.6; border-top: 1px solid var(--border); margin-top: 20px; }
@@ -529,7 +439,7 @@ body.wx-standalone #root { min-height: 100vh; }
   --skt-dryad: rgba(239, 150, 90, 0.13);
   --skt-moistad: rgba(70, 192, 138, 0.18);
   --skt-mixr: rgba(127, 208, 255, 0.16);
-  --skt-barb: var(--text-dim);
+  --skt-wind: var(--text-dim);
   --skt-shearhi: rgba(79, 195, 247, 0.10);
   --skt-lcl: #46c08a;
   --skt-lfc: #f0b429;
@@ -555,7 +465,7 @@ body.wx-standalone #root { min-height: 100vh; }
   --skt-dryad: rgba(200, 90, 40, 0.14);
   --skt-moistad: rgba(20, 138, 90, 0.16);
   --skt-mixr: rgba(40, 120, 200, 0.16);
-  --skt-barb: #4a5a66;
+  --skt-wind: #4a5a66;
   --skt-shearhi: rgba(40, 120, 200, 0.10);
   --skt-lcl: #138a5a;
   --skt-lfc: #c77f00;
@@ -833,16 +743,13 @@ body.wx-standalone #root { min-height: 100vh; }
   .wx-dash #the-read .wx-section-title { font-size: 20px; }
   .wx-dash .app-header { padding: 10px 12px; gap: 10px; }
   .wx-dash .alerts-banner { margin-left: 12px; margin-right: 12px; }
-  .wx-dash .map { height: 320px; }
   .wx-dash .road-frame { height: 380px; }
+  .wx-dash .imagery-radar .road-frame { height: 460px; }
   /* At this width the timeline can't hold controls and a legible frame stamp on
      one line — wrap the stamp under the transport rather than squeezing it. */
   .wx-dash .timeline { flex-wrap: wrap; }
   .wx-dash .timeline input[type=range] { flex: 1 1 140px; }
   .wx-dash .frame-label { min-width: 0; flex: 1 0 100%; }
-  /* The scale is the first thing to go when the map needs the room; it stays
-     reachable behind the toggle. */
-  .wx-dash .radar-legend-label { font-size: 9px; }
 }
 
 /* ---- Quality floor ------------------------------------------------------- */
@@ -877,7 +784,9 @@ body.wx-standalone #root { min-height: 100vh; }
    Phase 4 components.
    ========================================================================== */
 
-/* ---- Vendored type. Self-hosted woff2, latin subset (~112 kB total). No CDN
+/* ---- Vendored type. Self-hosted woff2, latin subset (~137 kB total), copied
+   from the @fontsource packages (OFL-1.1): IBM Plex Sans / Mono, and Unbounded
+   5.3.0 (@fontsource/unbounded) for display. No CDN
    at runtime: this dashboard is offline-capable and keyless, and a webfont host
    would be the only external dependency on the page. Paths are RELATIVE so Vite
    hashes them and rewrites under the /weather/ base for the Conductor build. */
@@ -892,14 +801,19 @@ body.wx-standalone #root { min-height: 100vh; }
   font-weight: 600; font-style: normal; font-display: swap;
 }
 @font-face {
-  font-family: "IBM Plex Sans Condensed";
-  src: url("./fonts/ibm-plex-sans-condensed-latin-600-normal.woff2") format("woff2");
-  font-weight: 600; font-style: normal; font-display: swap;
+  font-family: "Unbounded";
+  src: url("./fonts/unbounded-latin-500-normal.woff2") format("woff2");
+  font-weight: 500; font-style: normal; font-display: swap;
 }
 @font-face {
-  font-family: "IBM Plex Sans Condensed";
-  src: url("./fonts/ibm-plex-sans-condensed-latin-700-normal.woff2") format("woff2");
+  font-family: "Unbounded";
+  src: url("./fonts/unbounded-latin-700-normal.woff2") format("woff2");
   font-weight: 700; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: "Unbounded";
+  src: url("./fonts/unbounded-latin-800-normal.woff2") format("woff2");
+  font-weight: 800; font-style: normal; font-display: swap;
 }
 @font-face {
   font-family: "IBM Plex Mono";
@@ -957,7 +871,7 @@ body.wx-standalone #root { min-height: 100vh; }
 
   /* ---- Type. Display = condensed (more label per unit width, as instrument
      panels do); body = Plex Sans; data = Plex Mono with tabular figures. */
-  --font-display: "IBM Plex Sans Condensed", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Unbounded", ui-sans-serif, system-ui, sans-serif;
   --font-body: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-data: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
 
@@ -986,10 +900,8 @@ body.wx-standalone { background: #12161d; color: #e9eff5; }
 .wx-dash .m-value,
 .wx-dash .cc-temp,
 .wx-dash .cc-row .v,
-.wx-dash .h-temp,
 .wx-dash .aqi-dot,
-.wx-dash .frame-label,
-.wx-dash .cstrip-ticks {
+.wx-dash .frame-label {
   font-family: var(--font-data);
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
@@ -1088,57 +1000,8 @@ body.wx-standalone { background: #12161d; color: #e9eff5; }
    than a stray rule across the panel. */
 .wx-dash .cc-headline .spark-line { max-width: 220px; margin-top: 2px; }
 
-/* ==========================================================================
-   SIGNATURE — the condition strip.
-   The next 18 hours as one continuous color-encoded band: reflectivity ramp
-   for precipitation over a temperature tint, hatched where gusts run high.
-   ========================================================================== */
-.wx-dash .cstrip { margin: var(--sp-2) var(--sp-4) 0; }
-.wx-dash .cstrip-track {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  height: 34px;
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  overflow: hidden;
-  background: var(--surface-1);
-}
-.wx-dash .cstrip-cell { position: relative; }
-.wx-dash .cstrip-cell + .cstrip-cell { border-left: 1px solid rgba(0, 0, 0, 0.25); }
-/* Temperature is a TINT, never a flood — it must not drown the precipitation
-   channel painted over it. */
-/* The tint has to be strong enough that the day's temperature curve actually
-   reads across the band — at 0.30 over this ground it washed out to a flat
-   bar. Precipitation still dominates wherever it exists (0.92 over the top). */
-.wx-dash .cstrip-temp { position: absolute; inset: 0; opacity: 0.62; }
-.wx-dash .cstrip-precip { position: absolute; inset: 0; opacity: 0.92; }
+
 /* Wind: hatching, the third channel, readable over any fill beneath it. */
-.wx-dash .cstrip-cell.is-windy::after {
-  content: "";
-  position: absolute; inset: 0;
-  background: repeating-linear-gradient(
-    45deg,
-    rgba(233, 239, 245, 0.55) 0 1px,
-    transparent 1px 4px
-  );
-}
-.wx-dash .cstrip-now {
-  position: absolute; left: 0; top: 0; bottom: 0;
-  width: 2px;
-  background: var(--ink-0);
-  box-shadow: 0 0 4px rgba(0, 0, 0, 0.8);
-}
-.wx-dash .cstrip-ticks {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  margin-top: 3px;
-  font-size: 9px;
-  color: var(--ink-2);
-}
-.wx-dash .cstrip-tick { text-align: left; padding-left: 1px; white-space: nowrap; }
-.wx-dash .cstrip-empty .cstrip-track { opacity: 0.4; }
 
 /* ==========================================================================
    Station model — meteorology's own glyph, five variables in one mark.
@@ -1147,7 +1010,7 @@ body.wx-standalone { background: #12161d; color: #e9eff5; }
 .wx-dash .sm-disc { fill: none; stroke: var(--ink-1); stroke-width: 1.5; }
 .wx-dash .sm-fill { fill: var(--ink-0); }
 .wx-dash .sm-divider { stroke: var(--ink-1); stroke-width: 1.2; }
-.wx-dash .sm-barb { stroke: var(--ink-0); stroke-width: 1.5; stroke-linecap: round; }
+.wx-dash .sm-wunit { fill: var(--ink-2); font-family: var(--font-data); font-size: 10px; }
 .wx-dash .sm-calm { fill: none; stroke: var(--ink-2); stroke-width: 1.2; }
 .wx-dash .sm-temp,
 .wx-dash .sm-dew {
@@ -1186,13 +1049,6 @@ body.wx-standalone { background: #12161d; color: #e9eff5; }
 }
 
 /* ---- "The Read" is the signed analysis: give it the most prominent surface. */
-.wx-dash .summary-panel { background: var(--surface-2); }
-.wx-dash .summary-panel .brief-setup {
-  font-size: 15px;
-  line-height: 1.65;
-  max-width: 68ch; /* comfortable measure for actual reading */
-  color: var(--ink-0);
-}
 
 /* ---- Quality floor ------------------------------------------------------- */
 .wx-dash :focus-visible {
@@ -1211,7 +1067,7 @@ body.wx-standalone { background: #12161d; color: #e9eff5; }
 
 @media (max-width: 700px) {
   .wx-dash { --fs-headline: 38px; }
-  .wx-dash .cstrip { margin-left: var(--sp-3); margin-right: var(--sp-3); }
+
   .wx-dash .station-model { width: 84px; height: 72px; }
 }
 
@@ -1274,7 +1130,6 @@ body.wx-standalone { background: #12161d; color: #e9eff5; }
   border-color: var(--edge);
   box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
 }
-.wx-dash .cstrip-track { border-color: var(--edge); }
 
 /* ---- Column balance ------------------------------------------------------
    Grid items stretched to the tallest in their row, so a short panel beside a
@@ -1328,7 +1183,7 @@ body.wx-standalone { background: #12161d; color: #e9eff5; }
 .wx-dash .wind-dial.is-static .wd-needle-group { transition: none; }
 .wx-dash .wd-gust { stroke: var(--ink-1); stroke-width: 2.5; stroke-linecap: round; }
 /* The gust marker only takes the threshold color past the SAME gust threshold
-   the condition strip hatches at — one number, one meaning. */
+   the meteogram sky lane hatches at (GUST_HATCH_MS) — one number, one meaning. */
 .wx-dash .wd-gust.is-strong { stroke: var(--tier-moderate); stroke-width: 3; }
 .wx-dash .wd-speed {
   font-family: var(--font-data);
@@ -1373,3 +1228,709 @@ body.wx-standalone { background: #12161d; color: #e9eff5; }
 /* Hub plate behind the dial numerals — the needle passes behind it, so the
    speed stays readable at every bearing. */
 .wx-dash .wd-hub { fill: var(--surface-1); stroke: var(--edge); stroke-width: 1; }
+
+/* LocationPicker status rows (searching / no results / failed) — not clickable,
+   so they opt out of the result-row hover. The failed state reads as an error,
+   distinct from an honest "no results". */
+.wx-dash .search-results .search-status { cursor: default; color: var(--text-dim); }
+.wx-dash .search-results .search-status:hover { background: none; color: var(--text-dim); }
+.wx-dash .search-results .search-error,
+.wx-dash .search-results .search-error:hover { color: var(--warn); background: var(--warn-bg); }
+
+/* ==========================================================================
+   v2 — The Read, Meteogram, 7-Day, run chips, alert tiers.
+   Chart internals are built to the final "styled + chart polish" spec; page
+   chrome around them is restyled in Prompt 5.
+   ========================================================================== */
+.wx-dash .sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* ---- Run chips (header) ---- */
+.wx-dash .run-chips { position: relative; display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.wx-dash .run-chip,
+.wx-dash .mg-chip,
+.wx-dash .sd-chip {
+  font-family: var(--font-data);
+  font-size: 11px;
+  line-height: 1;
+  padding: 4px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2, var(--bg-panel-2));
+  color: var(--ink-1);
+  white-space: nowrap;
+}
+.wx-dash .run-fresh { color: #7CF0B5; border-color: #2c6b4d; }
+.wx-dash .run-stale { color: var(--tier-moderate); border-color: #6b5326; }
+.wx-dash .run-missing { color: var(--ink-2); border-style: dashed; }
+
+/* ---- Alert tiers (banner) ---- */
+.wx-dash .alert-item { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.wx-dash .alert-item > .alert-desc,
+.wx-dash .alert-item > .alert-qual,
+.wx-dash .alert-item > .alert-note,
+.wx-dash .alert-item > .alert-area { flex-basis: 100%; }
+.wx-dash .alert-tier {
+  font-family: var(--font-data); font-size: 10px; font-weight: 600; text-transform: uppercase;
+  letter-spacing: 0.08em; padding: 2px 6px; border-radius: 3px; border: 1px solid currentColor;
+}
+.wx-dash .alert-sev { margin-left: 0; }
+.wx-dash .tier-warning .alert-tier,
+.wx-dash .tier-unknown .alert-tier { color: var(--tier-high); }
+.wx-dash .tier-watch .alert-tier { color: var(--tier-extreme); }
+.wx-dash .tier-advisory .alert-tier { color: var(--tier-moderate); }
+.wx-dash .tier-statement .alert-tier { color: var(--accent); }
+.wx-dash .tier-advisory .alert-event { color: var(--tier-moderate); }
+.wx-dash .tier-statement .alert-event { color: var(--accent); }
+.wx-dash .alert-qual { font-size: 12px; color: var(--ink-0); }
+.wx-dash .alert-qual q { font-style: normal; }
+.wx-dash .alert-qual.is-ambiguous { border-left: 2px solid var(--tier-moderate); padding-left: 8px; }
+.wx-dash .alert-note,
+.wx-dash .alert-area { font-size: 11px; color: var(--ink-2); }
+
+/* ---- The Read ---- */
+.wx-dash .read-headline {
+  margin: 0 0 var(--sp-3);
+  font-size: var(--fs-read);
+  line-height: 1.3;
+  font-weight: 500;
+  color: var(--ink-0);
+  text-wrap: pretty;
+}
+.wx-dash .read-headline em { font-style: normal; color: var(--accent); font-weight: 600; }
+.wx-dash .read-bullets { margin: 0 0 var(--sp-3); padding-left: 1.1em; font-size: 14px; line-height: 1.55; color: var(--ink-1); }
+.wx-dash .read-bullets li + li { margin-top: 4px; }
+.wx-dash .read-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.wx-dash .read-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; padding: 4px 9px 4px 4px; border-radius: 4px;
+  border: 1px solid var(--border); background: var(--surface-2, var(--bg-panel-2)); color: var(--ink-0);
+}
+.wx-dash .chip-src {
+  font-family: var(--font-data); font-size: 9px; font-weight: 600; letter-spacing: 0.08em;
+  text-transform: uppercase; padding: 2px 5px; border-radius: 2px;
+}
+.wx-dash .chip-official .chip-src { background: var(--ink-0); color: var(--surface-0, #12161d); }
+.wx-dash .chip-official.tier-warning,
+.wx-dash .chip-official.tier-unknown { border-color: var(--tier-high); }
+.wx-dash .chip-official.tier-watch { border-color: var(--tier-extreme); }
+.wx-dash .chip-official.tier-advisory { border-color: var(--tier-moderate); }
+/* Derived = hatched, the same texture as every derived panel's left rule. */
+.wx-dash .chip-derived {
+  border-style: dashed;
+  background-image: repeating-linear-gradient(45deg, rgba(229, 169, 60, 0.10) 0 2px, transparent 2px 6px);
+}
+.wx-dash .chip-derived .chip-src { color: var(--tier-moderate); border: 1px solid currentColor; }
+.wx-dash .read-reasoning { margin-top: var(--sp-4); border-top: 1px solid var(--border); padding-top: var(--sp-2); }
+.wx-dash .read-reasoning summary { cursor: pointer; color: var(--ink-1); font-size: 12px; }
+.wx-dash .read-reasoning[open] summary { margin-bottom: var(--sp-2); }
+.wx-dash .read-skeleton { min-height: 150px; }
+
+/* ---- Meteogram ---- */
+.wx-dash .mg-head { flex-wrap: wrap; }
+.wx-dash .mg-chip-window { color: var(--ink-0); }
+.wx-dash .agree-high { color: #7CF0B5; border-color: #2c6b4d; }
+.wx-dash .agree-med { color: #E8D23A; border-color: #6b6226; }
+.wx-dash .agree-low { color: #FF8A8A; border-color: #6b2c2c; }
+.wx-dash .mg-back {
+  margin-left: auto; font-size: 12px; padding: 4px 10px; border-radius: 4px;
+  border: 1px solid var(--accent); background: transparent; color: var(--accent); cursor: pointer;
+}
+.wx-dash .mg-models { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: var(--sp-2); }
+.wx-dash .mg-model {
+  font-family: var(--font-data); font-size: 11px; padding: 3px 9px 3px 7px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--mc); background: transparent; color: var(--ink-2);
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.wx-dash .mg-model::before { content: ""; width: 12px; height: 3px; border-radius: 2px; background: var(--mc); opacity: 0.35; }
+.wx-dash .mg-model[aria-pressed="true"] { color: var(--ink-0); background: color-mix(in srgb, var(--mc) 14%, transparent); }
+.wx-dash .mg-model[aria-pressed="true"]::before { opacity: 1; }
+.wx-dash .mg-model:focus-visible,
+.wx-dash .sd-day:focus-visible,
+.wx-dash .mg-back:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wx-dash .mg-wrap { position: relative; width: 100%; touch-action: pan-y; }
+.wx-dash .mg-wrap > .state { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.wx-dash .mg-svg { display: block; width: 100%; height: auto; overflow: visible; user-select: none; }
+.wx-dash .mg-caption { margin: var(--sp-2) 0 0; font-size: 11px; line-height: 1.5; color: var(--ink-2); }
+.wx-dash .mg-tip {
+  position: absolute; top: 40px; z-index: 5; width: 232px; pointer-events: none;
+  background: rgba(14, 20, 28, 0.96); border: 1px solid var(--border); border-radius: 6px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5); padding: 8px 10px;
+  font-family: var(--font-data); font-size: 11px; color: var(--ink-0);
+}
+.wx-dash .mg-tip-time { font-weight: 600; margin-bottom: 4px; }
+.wx-dash .mg-tip-time span { color: var(--ink-2); font-weight: 400; }
+.wx-dash .mg-tip-wind { color: #C9D6E3; margin-bottom: 4px; }
+.wx-dash .mg-tip table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.wx-dash .mg-tip th, .wx-dash .mg-tip td { padding: 1px 3px; text-align: right; font-weight: 400; }
+.wx-dash .mg-tip thead th { color: var(--ink-2); font-size: 10px; }
+.wx-dash .mg-tip tbody th { text-align: left; font-weight: 600; }
+.wx-dash .mg-tip-foot { margin-top: 4px; color: var(--ink-1); }
+
+/* ---- 7-Day ---- */
+.wx-dash .seven-day .panel-head { flex-wrap: wrap; }
+.wx-dash .sd-chip.is-amber { color: var(--tier-moderate); border-color: var(--tier-moderate); }
+.wx-dash .sd-list { display: flex; flex-direction: column; gap: 4px; }
+.wx-dash .sd-axis,
+.wx-dash .sd-day {
+  display: grid;
+  grid-template-columns: 58px 40px 66px minmax(0, 1fr) 84px;
+  align-items: center;
+  gap: 10px;
+}
+.wx-dash .sd-axis { font-family: var(--font-data); font-size: 9px; color: var(--ink-2); padding: 0 10px; }
+.wx-dash .sd-axis-blocks,
+.wx-dash .sd-blocks { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; }
+.wx-dash .sd-day {
+  width: 100%; text-align: left; padding: 8px 10px; border-radius: 6px; cursor: pointer;
+  border: 1px solid var(--border); background: var(--surface-2, var(--bg-panel-2)); color: var(--ink-0);
+  font: inherit;
+}
+.wx-dash .sd-day:hover { border-color: var(--ink-2); }
+.wx-dash .sd-day[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.wx-dash .sd-name { display: flex; flex-direction: column; line-height: 1.2; }
+.wx-dash .sd-name small { color: var(--ink-2); font-family: var(--font-data); font-size: 10px; }
+.wx-dash .sd-icon img { display: block; border-radius: 4px; }
+.wx-dash .sd-noicon { color: var(--ink-2); }
+.wx-dash .sd-temps { font-family: var(--font-data); font-variant-numeric: tabular-nums; display: flex; gap: 8px; }
+.wx-dash .sd-hi { font-size: 16px; font-weight: 600; color: #FFC870; }
+.wx-dash .sd-lo { font-size: 14px; color: #9BDDFF; }
+.wx-dash .sd-main { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.wx-dash .sd-block { height: 12px; border-radius: 2px; background: rgba(255, 255, 255, 0.05); }
+.wx-dash .sd-block.is-missing { background: repeating-linear-gradient(45deg, rgba(255,255,255,.08) 0 2px, transparent 2px 5px); }
+.wx-dash .sd-sentence { font-size: 12px; color: var(--ink-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wx-dash .sd-src { color: var(--ink-2); font-family: var(--font-data); font-size: 10px; }
+.wx-dash .sd-agree { display: flex; flex-direction: column; gap: 4px; }
+.wx-dash .sd-agree-bar { height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.wx-dash .sd-agree-bar > span { display: block; height: 100%; border-radius: 3px; }
+.wx-dash .sd-agree-word { font-size: 10px; color: var(--ink-2); font-family: var(--font-data); }
+.wx-dash .sd-skeleton { min-height: 420px; }
+
+@media (max-width: 700px) {
+  .wx-dash .sd-axis { display: none; }
+  .wx-dash .sd-day { grid-template-columns: 46px 32px 58px minmax(0, 1fr); grid-template-areas: "n i t a" "m m m m"; row-gap: 6px; }
+  .wx-dash .sd-name { grid-area: n; }
+  .wx-dash .sd-icon { grid-area: i; }
+  .wx-dash .sd-icon img { width: 30px; height: 30px; }
+  .wx-dash .sd-temps { grid-area: t; }
+  .wx-dash .sd-agree { grid-area: a; }
+  .wx-dash .sd-main { grid-area: m; }
+  .wx-dash .sd-sentence { white-space: normal; }
+  .wx-dash .read-headline { font-size: 19px; }
+  /* One scrollable line on phones, so seven chips do not add three rows to
+     the sticky header. */
+  .wx-dash .run-chips { order: 10; width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wx-dash .mg-svg * { transition: none !important; animation: none !important; }
+}
+
+/* ==========================================================================
+   Mountains + Coast (Prompt 4). Cards reuse .panel; everything else is local.
+   ========================================================================== */
+.wx-dash .wx-section-summary {
+  flex-basis: 100%;
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--ink-1);
+  font-family: var(--font-data);
+}
+.wx-dash .mtn-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.wx-dash .mtn-chip { font-size: 12px; padding: 3px 10px; border-radius: 999px; }
+.wx-dash .mtn-chip.active { background: var(--accent); color: #05121b; border-color: var(--accent); font-weight: 600; }
+.wx-dash .mtn-bar-note { color: var(--ink-2); font-size: 11px; margin-left: auto; }
+.wx-dash .mtn-warn { color: var(--watch); font-size: 12px; margin: var(--sp-2) 0 0; }
+.wx-dash .mtn-card { height: 100%; }
+.wx-dash .mtn-card .panel-body { display: flex; flex-direction: column; gap: var(--sp-2); font-size: 12.5px; }
+.wx-dash .mtn-head { flex-wrap: wrap; }
+.wx-dash .mtn-region { color: var(--ink-2); font-size: 11px; }
+.wx-dash .mtn-label { color: var(--ink-2); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; }
+.wx-dash .mtn-big { font-family: var(--font-data); font-size: 18px; color: var(--ink-0); }
+.wx-dash .mtn-dim { color: var(--ink-2); font-size: 11.5px; }
+.wx-dash .mtn-asof { color: var(--ink-2); font-size: 11px; white-space: nowrap; }
+.wx-dash .mtn-src { color: var(--ink-2); font-size: 10.5px; margin-top: 2px; }
+.wx-dash .mtn-modelonly { color: var(--watch); font-size: 12px; }
+.wx-dash .mtn-weak { margin: 0 0 0 6px; color: var(--watch); border: 1px solid currentColor; }
+.wx-dash .mtn-table { width: 100%; border-collapse: collapse; font-family: var(--font-data); font-size: 12px; font-variant-numeric: tabular-nums; }
+.wx-dash .mtn-table caption { text-align: left; color: var(--ink-2); font-family: var(--font-body, inherit); font-size: 11px; padding-bottom: 2px; }
+.wx-dash .mtn-table th, .wx-dash .mtn-table td { padding: 3px 4px; border-bottom: 1px solid var(--edge, var(--border)); text-align: right; }
+.wx-dash .mtn-table th[scope="row"] { text-align: left; font-weight: 600; color: var(--ink-0); }
+.wx-dash .mtn-table thead th { color: var(--ink-2); font-weight: 500; font-size: 11px; }
+.wx-dash .mtn-spark { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: var(--sp-2); }
+.wx-dash .mtn-spark .mtn-label { grid-column: 1 / -1; }
+.wx-dash .mtn-spark .spark-line { width: 100%; }
+.wx-dash .mtn-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.wx-dash .mtn-gust svg { flex: 0 0 auto; }
+.wx-dash .mtn-hold { margin: 0 0 0 auto; }
+.wx-dash .mtn-hold-low { color: var(--good); }
+.wx-dash .mtn-hold-mod { color: var(--tier-moderate); }
+.wx-dash .mtn-hold-high { color: var(--tier-high); border-color: var(--tier-high); }
+.wx-dash .mtn-rain { color: var(--watch); background: var(--watch-bg); border-radius: 4px; padding: 4px 6px; }
+.wx-dash .mtn-gridline { font-size: 11px; }
+.wx-dash .mtn-grid { font-family: var(--font-data); padding: 1px 5px; border-radius: 3px; border: 1px solid var(--border); color: var(--ink-1); cursor: help; }
+.wx-dash .mtn-grid-amber { border-color: var(--tier-moderate); color: var(--tier-moderate); }
+.wx-dash .mtn-foot { margin-top: auto; padding-top: var(--sp-1); font-size: 12px; }
+.wx-dash .mtn-links { display: inline-flex; gap: var(--sp-3); }
+.wx-dash .mtn-off .panel-body { gap: var(--sp-1); }
+.wx-dash .mtn-off-line { color: var(--ink-1); }
+.wx-dash .surf-break { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; }
+.wx-dash .surf-break .chip { margin: 0; }
+.wx-dash .surf-wind { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; padding: 2px 6px; border-radius: 3px; border: 1px solid currentColor; margin-left: auto; }
+.wx-dash .surf-wind-glassy, .wx-dash .surf-wind-offshore { color: var(--good); }
+.wx-dash .surf-wind-cross { color: var(--tier-moderate); }
+.wx-dash .surf-wind-onshore { color: var(--tier-high); }
+.wx-dash .surf-tide .spark-line { flex: 1 1 100%; width: 100%; }
+.wx-dash .surf-notes { margin: 0; }
+.wx-dash .surf-heights { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
+.wx-dash .surf-official, .wx-dash .surf-heights .surf-break { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; }
+.wx-dash .surf-raw { font-family: var(--font-body, inherit); font-size: 12px; font-weight: 400; color: var(--ink-1); }
+.wx-dash .surf-official a.mtn-src { color: var(--accent); }
+.wx-dash .surf-note { font-size: 12.5px; line-height: 1.35; color: var(--ink-1); }
+.wx-dash .surf-zonewide { font-style: italic; }
+.wx-dash .surf-beyond { flex-wrap: wrap; gap: 6px; align-items: baseline; }
+.wx-dash .surf-beyond .chip { margin: 0; }
+.wx-dash .cc-aqi { display: inline-flex; align-items: baseline; gap: 4px; margin-top: 6px; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600; text-decoration: none; min-width: 7.5em; }
+.wx-dash .cc-aqi-v { font-family: var(--font-data); font-variant-numeric: tabular-nums; }
+.wx-dash .cc-aqi-empty { background: var(--inset, rgba(255,255,255,0.06)); color: var(--ink-2); }
+@media (max-width: 1400px) and (min-width: 1101px) {
+  .wx-dash #mountains .col-4, .wx-dash #coast .col-4 { grid-column: span 6; }
+}
+
+/* ==========================================================================
+   v2 DESIGN PASS (Prompt 5) — "Desktop — styled + chart polish".
+   ==========================================================================
+   The last layer, so it wins by order, not by !important. Like every rule in
+   this file it is scoped under .wx-dash: tokens live on the root class, and
+   nothing here styles body / * / h1 — the same stylesheet ships inside
+   Conductor. Nothing below assumes the viewport width either: the page is
+   laid out from its own container (media queries only tune density).
+
+   Contrast (WCAG, measured against the card gradient's light end #131E2B,
+   the worst case of the four grounds): text #E7EEF5 14.4:1 · secondary
+   #8FB4D4 7.7:1 · tertiary #7E9AB4 5.7:1 · cyan 8.9:1 · violet 7.4:1 ·
+   amber 9.6:1 · red 6.1:1 · green 12.0:1. Tag inks are measured on their own
+   tinted pills (see the Prompt 5 report).
+   ========================================================================== */
+.wx-dash {
+  /* ---- Palette (dark) */
+  --ground: #060A11;
+  --surface-top: #131E2B;
+  --surface-bot: #0D141D;
+  --inset: #0B121B;
+  --line: #22324A;
+  --ink-0: #E7EEF5;
+  --ink-1: #8FB4D4;
+  --ink-2: #7E9AB4;
+  --ink-value: #F5F9FD;
+  --accent: #5CC8FF;
+  --violet: #B79CFF;
+  --amber: #FFB547;
+  --red: #FF6B6B;
+  --green: #7CF0B5;
+  --orange: #FF9F4A;
+  --yellow: #F2D24B;
+  --slate: #8EA6DE;
+  --magenta: #FF8AD8;
+  --ramp: linear-gradient(90deg, #1E6FD8 0%, #2BB673 28%, #E8D23A 52%, #FF8A3D 76%, #FF4D6D 100%);
+  --card: linear-gradient(180deg, var(--surface-top) 0%, var(--surface-bot) 100%);
+  --card-shadow: 0 1px 0 0 rgba(255, 255, 255, 0.04) inset, 0 14px 30px -16px rgba(0, 0, 0, 0.75), 0 2px 6px rgba(0, 0, 0, 0.28);
+  --radius-card: 14px;
+  --radius-inset: 10px;
+
+  /* ---- Remap every earlier token onto the palette, so the older layers
+     inherit it without being rewritten. */
+  --bg: var(--ground);
+  --surface-0: var(--ground);
+  --surface-1: var(--surface-top);
+  --surface-2: var(--inset);
+  --bg-panel: var(--surface-top);
+  --bg-panel-2: var(--inset);
+  --border: var(--line);
+  --edge: var(--line);
+  --edge-top: rgba(255, 255, 255, 0.05);
+  --text: var(--ink-0);
+  --text-dim: var(--ink-1);
+  --text-faint: var(--ink-2);
+  --good: var(--green);
+  --info: var(--accent);
+  --watch: var(--amber);
+  --warn: var(--red);
+  --good-bg: rgba(124, 240, 181, 0.08);
+  --info-bg: rgba(92, 200, 255, 0.08);
+  --watch-bg: rgba(255, 181, 71, 0.09);
+  --warn-bg: rgba(255, 107, 107, 0.09);
+  /* Tier tokens are used as TEXT and borders in CSS (the filled chips take
+     palette.js TIER_FILL with an auto ink), so each is a text-safe stop. */
+  --tier-nil: var(--ink-2);
+  --tier-low: var(--green);
+  --tier-moderate: var(--amber);
+  --tier-high: var(--red);
+  --tier-extreme: var(--magenta);
+
+  /* ---- Type: Unbounded display, Plex Sans body, Plex Mono (tabular) data. */
+  --font-display: "Unbounded", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+  /* ---- Page ground: faint concentric isobars, two pressure centres. */
+  background-color: var(--ground);
+  background-image:
+    repeating-radial-gradient(circle at 14% 6%, transparent 0 71px, rgba(92, 200, 255, 0.06) 71px 72px),
+    repeating-radial-gradient(circle at 86% 38%, transparent 0 95px, rgba(255, 181, 71, 0.035) 95px 96px);
+  color: var(--ink-0);
+}
+body.wx-standalone { background: #060A11; color: #E7EEF5; }
+
+/* Every data readout: Plex Mono with tabular figures (no reflow on refresh). */
+.wx-dash .m-value, .wx-dash .cc-row .v, .wx-dash .sd-temps, .wx-dash .mtn-big, .wx-dash .mtn-table,
+.wx-dash .run-chip, .wx-dash .mg-chip, .wx-dash .sd-chip, .wx-dash .wx-section-summary, .wx-dash .cc-aqi-v {
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+/* ---- Controls --------------------------------------------------------- */
+.wx-dash select, .wx-dash input, .wx-dash button {
+  background: var(--inset);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink-0);
+  font-family: var(--font-body);
+  padding: 6px 12px;
+}
+.wx-dash button:hover, .wx-dash select:hover { border-color: var(--accent); }
+.wx-dash button.active { background: var(--accent); color: #04121C; border-color: var(--accent); }
+.wx-dash :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 999px; }
+.wx-dash .sd-day:focus-visible, .wx-dash .panel :focus-visible:not(button) { border-radius: var(--radius-inset); }
+.wx-dash .search-results { background: var(--surface-top); border-color: var(--line); border-radius: 12px; box-shadow: var(--card-shadow); }
+.wx-dash .search-results > .search-result {
+  display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line);
+  border-radius: 0; background: transparent; padding: 8px 12px; font-size: 13px; cursor: pointer;
+}
+.wx-dash .search-results > .search-result:hover,
+.wx-dash .search-results > .search-result:focus-visible { background: var(--accent); color: #04121C; outline-offset: -2px; border-radius: 0; }
+.wx-dash .search-results .search-status { padding: 8px 12px; font-size: 13px; }
+
+/* ---- Header: a floating pill ----------------------------------------- */
+.wx-dash .app-header {
+  top: 10px;
+  margin: 10px 16px 0;
+  padding: 8px 10px 8px 18px;
+  gap: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(13, 20, 29, 0.88);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  box-shadow: var(--card-shadow);
+}
+.wx-dash .app-brand { display: flex; flex-direction: column; line-height: 1.1; margin-right: 4px; }
+.wx-dash .app-title {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  color: var(--ink-0);
+}
+.wx-dash .logo-slash {
+  margin: 0 1px;
+  background: linear-gradient(90deg, var(--accent), var(--violet));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.wx-dash .logo-place { font-weight: 700; }
+.wx-dash .app-sub { font-family: var(--font-data); font-size: 10.5px; color: var(--ink-2); }
+.wx-dash .refresh-note { color: var(--ink-2); font-size: 11.5px; }
+.wx-dash .unit-toggle { border-radius: 999px; border-color: var(--line); }
+.wx-dash .unit-toggle button { border-radius: 0; background: var(--inset); }
+.wx-dash .unit-toggle button.active { background: var(--accent); color: #04121C; }
+.wx-dash .run-chip { font-size: 10.5px; padding: 4px 8px; background: var(--inset); border-color: var(--line); }
+
+/* "Live" is a green tag with a slow pulse on its dot (motion below). */
+.wx-dash .freshness {
+  padding: 3px 9px 3px 8px; border-radius: 999px; border: 1px solid var(--line); font-size: 11.5px; font-weight: 600;
+}
+.wx-dash .freshness-live { color: var(--green); border-color: rgba(124, 240, 181, 0.4); background: rgba(124, 240, 181, 0.08); }
+.wx-dash .freshness-updating { color: var(--amber); border-color: rgba(255, 181, 71, 0.4); }
+.wx-dash .freshness-error { color: var(--red); border-color: rgba(255, 107, 107, 0.45); }
+.wx-dash .freshness-live .freshness-dot { background: var(--green); }
+
+/* ---- Sections: Unbounded, uppercase, auto-numbered ------------------- */
+.wx-dash .wx-main { counter-reset: wx-section; }
+.wx-dash .wx-section { counter-increment: wx-section; }
+.wx-dash .wx-section-head { border-bottom-color: var(--line); padding-top: 30px; }
+.wx-dash #the-read .wx-section-head { border-bottom-color: var(--line); }
+.wx-dash .wx-section-title,
+.wx-dash #the-read .wx-section-title {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-0);
+}
+.wx-dash .wx-section-title::before {
+  content: counter(wx-section, decimal-leading-zero);
+  font-family: var(--font-data);
+  font-weight: 500;
+  font-size: 0.82em;
+  letter-spacing: 0;
+  color: var(--accent);
+  margin-right: 0.7em;
+}
+.wx-dash .wx-section-kicker { border-color: rgba(92, 200, 255, 0.35); background: rgba(92, 200, 255, 0.06); }
+.wx-dash .wx-section-note { color: var(--ink-1); }
+
+/* ---- Cards: gradient surface, soft shadow, radar-ramp top line -------- */
+.wx-dash .panel {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--card-shadow);
+}
+.wx-dash .panel::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 18px;
+  right: 18px;
+  height: 2px;
+  border-radius: 0 0 2px 2px;
+  background: var(--ramp);
+  opacity: 0.9;
+  pointer-events: none;
+}
+.wx-dash .panel-head { background: transparent; border-bottom: 1px solid rgba(34, 50, 74, 0.7); padding: 10px 14px 9px; }
+.wx-dash .panel-title { font-family: var(--font-display); font-size: 13px; font-weight: 500; letter-spacing: 0.01em; }
+.wx-dash .panel-sub { color: var(--ink-2); }
+.wx-dash .panel-body { padding: 12px 14px 14px; }
+/* Provenance rule: official panels no longer need the neutral left bar (the
+   ramp line marks every card); DERIVED keeps its hatch, now in violet, plus
+   the text badge — texture + words, never hue alone. */
+.wx-dash .panel::before { background: transparent; border-radius: var(--radius-card) 0 0 var(--radius-card); }
+.wx-dash .panel-derived::before {
+  background: repeating-linear-gradient(45deg, var(--violet) 0 2px, transparent 2px 5px);
+  opacity: 0.75;
+}
+
+/* Nested cards: flat inset, no top line, no shadow. */
+.wx-dash .panel .panel,
+.wx-dash .metric,
+.wx-dash .sd-day {
+  background: var(--inset);
+  border: 1px solid rgba(34, 50, 74, 0.85);
+  border-radius: var(--radius-inset);
+  box-shadow: none;
+}
+.wx-dash .panel .panel::after { display: none; }
+.wx-dash .sd-day:hover { border-color: var(--ink-2); }
+.wx-dash .sd-day[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.wx-dash .road-frame, .wx-dash .img-frame, .wx-dash .embed-loading { border-radius: var(--radius-inset); }
+.wx-dash .cape-tip, .wx-dash .synthesis, .wx-dash .finding { border-radius: var(--radius-inset); background-color: var(--inset); }
+
+/* ---- Chips & tags: pills ---------------------------------------------- */
+.wx-dash .chip { border-radius: 999px; padding: 2px 8px; }
+.wx-dash .read-chip { border-radius: 999px; padding: 4px 11px 4px 4px; background: var(--inset); border-color: var(--line); }
+.wx-dash .chip-src { border-radius: 999px; padding: 2px 7px; }
+/* official — blue-grey */
+.wx-dash .chip-official .chip-src,
+.wx-dash .chip.chip-official {
+  background: rgba(169, 187, 207, 0.16); color: #C9D6E3; border: 1px solid rgba(169, 187, 207, 0.45);
+}
+.wx-dash .chip-official.tier-warning, .wx-dash .chip-official.tier-unknown { border-color: var(--red); }
+.wx-dash .chip-official.tier-watch { border-color: var(--orange); }
+.wx-dash .chip-official.tier-advisory { border-color: var(--yellow); }
+.wx-dash .chip-official.tier-statement { border-color: var(--slate); }
+/* derived — violet, and the same hatch as derived panels */
+.wx-dash .chip-derived {
+  border-style: dashed;
+  border-color: rgba(183, 156, 255, 0.55);
+  background-image: repeating-linear-gradient(45deg, rgba(183, 156, 255, 0.10) 0 2px, transparent 2px 6px);
+}
+.wx-dash .chip-derived .chip-src,
+.wx-dash .chip.chip-derived { color: var(--violet); border: 1px solid rgba(183, 156, 255, 0.55); background-color: rgba(183, 156, 255, 0.10); }
+.wx-dash .panel-badge {
+  color: var(--violet); border: 1px solid rgba(183, 156, 255, 0.5); background: rgba(183, 156, 255, 0.10);
+  border-radius: 999px; padding: 1px 7px;
+}
+/* new / live — green */
+.wx-dash .tag-new, .wx-dash .run-fresh { color: var(--green); border-color: rgba(124, 240, 181, 0.4); background: rgba(124, 240, 181, 0.07); }
+.wx-dash .mtn-hold.chip-derived { border-style: dashed; }
+.wx-dash .mtn-hold-low { color: var(--green); }
+.wx-dash .mtn-hold-mod { color: var(--amber); }
+.wx-dash .mtn-hold-high { color: var(--red); border-color: var(--red); }
+
+/* ---- Alert banner, by tier ------------------------------------------- */
+.wx-dash .alerts-banner { margin: 12px 16px 0; border: 0; background: none; display: grid; gap: 8px; }
+.wx-dash .alerts-banner .alert-item {
+  --tc: var(--slate);
+  border: 1px solid color-mix(in srgb, var(--tc) 40%, transparent);
+  border-left: 4px solid var(--tc);
+  border-radius: 12px;
+  padding: 10px 14px;
+  background-color: color-mix(in srgb, var(--tc) 8%, var(--surface-bot));
+  box-shadow: var(--card-shadow);
+}
+.wx-dash .alerts-banner .tier-warning, .wx-dash .alerts-banner .tier-unknown { --tc: var(--red); }
+.wx-dash .alerts-banner .tier-watch { --tc: var(--orange); }
+.wx-dash .alerts-banner .tier-advisory { --tc: var(--yellow); }
+.wx-dash .alerts-banner .tier-statement { --tc: var(--slate); }
+/* Diagonal hazard stripes: Warnings only. */
+.wx-dash .alerts-banner .tier-warning {
+  background-image: repeating-linear-gradient(-45deg, rgba(255, 107, 107, 0.11) 0 11px, transparent 11px 22px);
+}
+.wx-dash .alerts-banner .alert-tier,
+.wx-dash .alerts-banner .alert-event { color: var(--tc); }
+.wx-dash .alerts-banner .alert-tier { border-radius: 999px; padding: 2px 8px; border-color: color-mix(in srgb, var(--tc) 60%, transparent); }
+.wx-dash .alerts-banner .alert-event { font-family: var(--font-display); font-weight: 500; font-size: 13.5px; }
+.wx-dash .alerts-banner .alert-sev { color: var(--ink-1); }
+.wx-dash .alerts-banner .alert-desc { color: var(--ink-1); }
+.wx-dash .alerts-banner-error .alert-item { --tc: var(--red); }
+.wx-dash .alerts-banner-quiet {
+  display: block; padding: 8px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--inset);
+}
+
+/* ---- The Read -------------------------------------------------------- */
+.wx-dash .read-headline {
+  font-family: var(--font-display);
+  font-size: 32px;
+  font-weight: 500;
+  line-height: 1.22;
+  letter-spacing: -0.01em;
+  margin-bottom: 14px;
+}
+.wx-dash .read-headline em {
+  font-weight: 700;
+  background: linear-gradient(90deg, var(--accent), var(--violet));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.wx-dash .read-bullets { color: var(--ink-1); }
+
+/* ---- Now -------------------------------------------------------------- */
+.wx-dash .cc-temp {
+  font-family: var(--font-display);
+  font-size: 84px;
+  font-weight: 700;
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.wx-dash .cc-temp .lv-new,
+.wx-dash .cc-temp .lv-old {
+  background: linear-gradient(180deg, #FFFFFF 8%, #CFEFFF 52%, #8CD2FF 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.wx-dash .cc-temp-unit { font-family: var(--font-display); font-size: 22px; font-weight: 500; letter-spacing: 0; vertical-align: 0.95em; margin-left: 4px; }
+.wx-dash .cc-headline .spark-line { margin-top: 6px; }
+
+/* ---- Diagnostics: compact gauge tiles, 3 across ----------------------- */
+.wx-dash .diag-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.wx-dash .diag-section-title {
+  font-family: var(--font-data); font-size: 10.5px; font-weight: 500; letter-spacing: 0.08em;
+  color: var(--ink-2); margin: 14px 0 6px;
+}
+.wx-dash .gauge-tile { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px 9px; min-width: 0; }
+.wx-dash .gauge-tile .m-label { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 3px 6px; }
+.wx-dash .gauge-tile .m-label-text { min-width: 0; }
+.wx-dash .gauge-tile .chip { margin: 0; font-size: 8.5px; padding: 1px 6px; letter-spacing: 0.04em; }
+.wx-dash .gauge-tile .m-value { font-size: 18px; line-height: 1.15; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wx-dash .gauge-tile.na .m-value { font-size: 12px; color: var(--ink-2); }
+/* Value colored by its own threshold band (text-safe stops of the tiers). */
+.wx-dash .gauge-tile[data-tier="nil"] .m-value { color: var(--ink-1); }
+.wx-dash .gauge-tile[data-tier="low"] .m-value { color: var(--green); }
+.wx-dash .gauge-tile[data-tier="moderate"] .m-value { color: var(--amber); }
+.wx-dash .gauge-tile[data-tier="high"] .m-value { color: var(--red); }
+.wx-dash .gauge-tile[data-tier="extreme"] .m-value { color: var(--magenta); }
+.wx-dash .m-gauge { position: relative; display: flex; gap: 2px; height: 4px; margin-top: 3px; }
+.wx-dash .m-gauge-seg { flex: 1 1 0; border-radius: 2px; opacity: 0.38; }
+.wx-dash .m-gauge-mark {
+  position: absolute; top: -3px; width: 3px; height: 10px; margin-left: -1.5px; border-radius: 2px;
+  background: var(--ink-value); box-shadow: 0 0 0 1px var(--inset), 0 0 6px rgba(255, 255, 255, 0.55);
+}
+.wx-dash .m-gauge-empty { visibility: hidden; }
+
+/* ---- 7-Day / Mountains / Coast touch-ups ------------------------------ */
+.wx-dash .sd-hi { color: var(--amber); }
+.wx-dash .sd-lo { color: #9BDDFF; }
+.wx-dash .mtn-grid { border-radius: 999px; border-color: var(--line); color: var(--ink-1); }
+.wx-dash .mtn-chip { border-radius: 999px; }
+.wx-dash .sd-chip.is-amber { color: var(--amber); border-color: var(--amber); }
+.wx-dash .surf-heights > * { background: var(--inset); border: 1px solid rgba(34, 50, 74, 0.85); border-radius: var(--radius-inset); padding: 8px 10px; }
+.wx-dash .surf-wind { border-radius: 999px; }
+
+/* ---- Live values: cross-fade on change ------------------------------- */
+.wx-dash .live-value { position: relative; display: inline-block; }
+.wx-dash .lv-old { position: absolute; left: 0; top: 0; white-space: nowrap; pointer-events: none; opacity: 0; }
+
+/* ---- Motion — only when the reader has not asked for less ------------- */
+@media (prefers-reduced-motion: no-preference) {
+  .wx-dash .freshness-live .freshness-dot { animation: wx-live-pulse 2.8s ease-in-out infinite; }
+  .wx-dash .alerts-banner .tier-warning .alert-tier { animation: wx-warn-ring 2.4s ease-out infinite; }
+  .wx-dash .lv-in { animation: wx-lv-in 300ms ease-out; }
+  .wx-dash .lv-old { animation: wx-lv-out 300ms ease-out; }
+}
+@keyframes wx-live-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(124, 240, 181, 0.55); }
+  70%, 100% { box-shadow: 0 0 0 7px rgba(124, 240, 181, 0); }
+}
+@keyframes wx-warn-ring {
+  0% { box-shadow: 0 0 0 0 rgba(255, 107, 107, 0.5); }
+  80%, 100% { box-shadow: 0 0 0 10px rgba(255, 107, 107, 0); }
+}
+@keyframes wx-lv-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes wx-lv-out { from { opacity: 1; } to { opacity: 0; } }
+
+/* ---- Density by width (container, not viewport, sizes the grid) ------- */
+@media (max-width: 1100px) {
+  .wx-dash .app-header { border-radius: 22px; }
+}
+@media (max-width: 700px) {
+  .wx-dash .app-header { margin: 8px 8px 0; padding: 8px 10px; top: 6px; border-radius: 18px; }
+  .wx-dash .alerts-banner { margin: 10px 12px 0; }
+  .wx-dash .read-headline { font-size: 22px; }
+  .wx-dash .cc-temp { font-size: 64px; }
+  .wx-dash .wx-section-title, .wx-dash #the-read .wx-section-title { font-size: 14px; }
+  .wx-dash .diag-grid { gap: 6px; }
+  .wx-dash .gauge-tile { padding: 7px 8px 8px; }
+  .wx-dash .gauge-tile .m-value { font-size: 15px; }
+  .wx-dash .surf-heights { grid-template-columns: 1fr; }
+}
+
+/* Header rows: controls first; the run-chip strip and the as-of note form a
+   second row when the first is full (flex order — the DOM order, and so the
+   tab order, is unchanged). */
+.wx-dash .app-header .run-chips { order: 10; flex: 1 1 auto; }
+.wx-dash .app-header .refresh-note { order: 11; margin-left: auto; padding-right: 8px; }
+.wx-dash .timeline button { flex: 0 0 auto; white-space: nowrap; }
+.wx-dash .app-title .logo-wx,
+.wx-dash .app-title .logo-place { color: var(--ink-0); }
+/* Narrow tiles: let a long unit ("°F/1000 ft") drop under its number rather
+   than truncate it. */
+@media (max-width: 700px) {
+  .wx-dash .gauge-tile .m-value { white-space: normal; overflow: visible; }
+  .wx-dash .gauge-tile .m-unit { white-space: nowrap; }
+}
+/* The satellite transport wraps by its OWN width, not the viewport's: mounted
+   in a narrow host column on a wide screen, the stamp drops under the
+   controls instead of overflowing the card. */
+.wx-dash .timeline { flex-wrap: wrap; }
+.wx-dash .timeline input[type=range] { flex: 1 1 120px; min-width: 0; }
+/* The Now headline sizes from its OWN card (container units), not the
+   viewport: 84px where the card is wide, down to 52px in a narrow host column
+   or on a phone — and the unit never wraps under the number. */
+.wx-dash .cc-main { container-type: inline-size; }
+.wx-dash .cc-temp { font-size: clamp(52px, 19cqi, 84px); white-space: nowrap; }
+@media (max-width: 700px) {
+  .wx-dash .cc-temp { font-size: clamp(52px, 19cqi, 84px); }
+}

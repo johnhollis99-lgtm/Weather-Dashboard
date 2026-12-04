@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest';
+import { migrateUnitPrefs, MIGRATED_KEY, SYSTEM_KEY, WIND_KEY } from './unitPrefs.js';
+import { stormModeNarrative } from './soundingMath.js';
 import {
+  compass8,
+  toDisplay,
   cToF,
   fToC,
   mToFt,
@@ -71,9 +75,10 @@ describe('display() formatting & precision', () => {
     expect(display('pwat', 25.4, 'metric')).toBe('25.4 mm');
   });
 
-  it('shear/wind → whole kt (imperial) / 1 dp m/s (metric)', () => {
-    expect(display('wind', 10, 'imperial')).toBe('19 kt'); // 10 m/s → 19.44 → 19
+  it('every wind (shear included) → whole mph (imperial) / 1 dp m/s (metric) — never kt', () => {
+    expect(display('wind', 10, 'imperial')).toBe('22 mph'); // 10 m/s → 22.37 → 22
     expect(display('wind', 10, 'metric')).toBe('10.0 m/s');
+    expect(display('wind', 10, 'imperial')).toBe(display('windSurface', 10, 'imperial'));
   });
 
   it('surface wind → whole mph (imperial) / 1 dp m/s (metric)', () => {
@@ -155,5 +160,70 @@ describe('surface pressure & visibility follow the display system', () => {
       expect(display('pressureSurface', null, sys)).toBe('—');
       expect(display('visibility', null, sys)).toBe('—');
     }
+  });
+});
+
+describe('compass8 — direction the wind comes FROM, 8 points', () => {
+  it('maps the sector boundaries', () => {
+    expect(compass8(22.4)).toBe('N');
+    expect(compass8(22.6)).toBe('NE');
+    expect(compass8(337.4)).toBe('NW');
+    expect(compass8(337.6)).toBe('N');
+    expect(compass8(0)).toBe('N');
+    expect(compass8(360)).toBe('N');
+    expect(compass8(225)).toBe('SW');
+    expect(compass8(-45)).toBe('NW');
+  });
+  it('null / NaN → em dash', () => {
+    expect(compass8(null)).toBe('—');
+    expect(compass8(undefined)).toBe('—');
+    expect(compass8(NaN)).toBe('—');
+  });
+});
+
+describe('toDisplay — numeric conversion for chart axes', () => {
+  it('follows the toggle', () => {
+    expect(toDisplay('windSurface', 10, 'imperial')).toBeCloseTo(22.37, 2);
+    expect(toDisplay('windSurface', 10, 'metric')).toBe(10);
+    expect(toDisplay('precipRate', 25.4, 'imperial')).toBeCloseTo(1, 9);
+    expect(toDisplay('temperature', null, 'imperial')).toBeNull();
+  });
+});
+
+describe('migrateUnitPrefs — a saved "kt" becomes "mph", once', () => {
+  const fake = (init = {}) => {
+    const m = new Map(Object.entries(init));
+    return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), m };
+  };
+  it('rewrites a kt wind preference to mph and marks itself done', () => {
+    const st = fake({ [WIND_KEY]: 'kt' });
+    expect(migrateUnitPrefs(st)).toEqual({ ran: true, changed: [WIND_KEY] });
+    expect(st.getItem(WIND_KEY)).toBe('mph');
+    expect(st.getItem(MIGRATED_KEY)).toBeTruthy();
+    // Second run is a no-op, even if something wrote kt again.
+    st.setItem(WIND_KEY, 'kt');
+    expect(migrateUnitPrefs(st).ran).toBe(false);
+  });
+  it('repairs a non-system value in the system key, and leaves valid ones alone', () => {
+    const bad = fake({ [SYSTEM_KEY]: 'kt' });
+    migrateUnitPrefs(bad);
+    expect(bad.getItem(SYSTEM_KEY)).toBe('imperial');
+    const ok = fake({ [SYSTEM_KEY]: 'metric' });
+    expect(migrateUnitPrefs(ok).changed).toEqual([]);
+    expect(ok.getItem(SYSTEM_KEY)).toBe('metric');
+  });
+  it('survives storage that throws', () => {
+    const broken = { getItem: () => { throw new Error('denied'); }, setItem: () => {} };
+    expect(migrateUnitPrefs(broken)).toEqual({ ran: false, changed: [] });
+  });
+});
+
+describe('sounding narrative quotes shear through the registry', () => {
+  it('says mph in imperial and m/s in metric, never kt', () => {
+    const imp = stormModeNarrative({ cape: 2500, cin: -20, shear6km: 50 });
+    const met = stormModeNarrative({ cape: 2500, cin: -20, shear6km: 50 }, { system: 'metric' });
+    expect(imp).toMatch(/58 mph deep shear/); // 50 kt = 57.5 mph
+    expect(met).toMatch(/25\.7 m\/s deep shear/);
+    expect(`${imp} ${met}`).not.toMatch(/\bkt\b/);
   });
 });

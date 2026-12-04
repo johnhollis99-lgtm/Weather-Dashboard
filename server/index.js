@@ -5,7 +5,7 @@
 // them server-side and pipe the bytes back so the frontend can render them as
 // REAL INLINE <img> elements instead of click-out links.
 //
-// CORS-friendly sources (NWS, Open-Meteo, RainViewer, GOES CDN) are fetched
+// CORS-friendly sources (NWS, Open-Meteo, GOES CDN) are fetched
 // directly from the browser and never touch this server.
 
 import express from 'express';
@@ -13,6 +13,11 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readProvenance } from '../scripts/buildInfo.mjs';
+import { META_IDS, ensembleUrl, levelsUrl, metaUrl, nowcastUrl, suiteUrl } from '../src/lib/modelSuite.js';
+import { cdecUrl, resortLevelsUrl, resortsUrl } from '../src/lib/mountains.js';
+import { marineUrl, ndbcUrl, parseNdbc, spotWindUrl } from '../src/lib/surf.js';
+import { CDEC_IDS, OBS_STATIONS } from '../src/lib/obsStations.js';
+import { BUOY_IDS } from '../src/lib/surfSpots.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.join(__dirname, '..', 'dist');
@@ -135,54 +140,25 @@ app.get('/api/ndot', async (_req, res) => {
   }
 });
 
-// Zoom Earth (zoom.earth) — live satellite + storm/hurricane tracking. It sends
-// X-Frame-Options: SAMEORIGIN, so (like NDOT) it can't be iframed directly. We
-// fetch the top document, strip the framing header + any CSP <meta>, and inject
-// <base href> so its root-relative assets keep loading from zoom.earth. The map
-// view is steered client-side via the iframe URL hash (#view=lat,lon,zoomz).
-app.get('/api/zoomearth', async (_req, res) => {
-  try {
-    const upstreamUrl = 'https://zoom.earth/';
-    const r = await fetch(upstreamUrl, {
-      headers: {
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36',
-        Accept: 'text/html,application/xhtml+xml',
-      },
-      redirect: 'follow',
-    });
-    if (!r.ok) {
-      return res.status(502).send(`<p>Zoom Earth upstream returned ${r.status}.</p>`);
-    }
-    let html = await r.text();
-    // Drop any in-document CSP that could re-impose frame-ancestors.
-    html = html.replace(/<meta[^>]+http-equiv=["']?content-security-policy["']?[^>]*>/gi, '');
-    // Make root-relative URLs resolve back to zoom.earth.
-    if (!/<base\s/i.test(html)) {
-      html = html.replace(/<head([^>]*)>/i, `<head$1><base href="${upstreamUrl}">`);
-    }
-    // Never echo a framing-blocker; allow same-origin (prod) + localhost (dev).
-    res.removeHeader('X-Frame-Options');
-    res.set('Content-Type', 'text/html; charset=utf-8');
-    res.set('Content-Security-Policy', "frame-ancestors 'self' http://localhost:* https://conductor-assistant.onrender.com");
-    res.send(html);
-  } catch (err) {
-    res.status(502).send(`<p>Zoom Earth proxy failed: ${String(err)}</p>`);
-  }
-});
-
 // ---------------------------------------------------------------------------
 // Model forecast maps — Tropical Tidbits graphics (latest full model runs).
 // TT hotlink-protects its images, so we fetch server-side with a Referer and
 // pipe them inline. Everything is whitelisted (no open proxy).
 // ---------------------------------------------------------------------------
+// probeField: the image used to decide whether a run exists. RRFS publishes no
+// plain `mslp_pcpn` on TT (404 for every region), only `mslp_pcpn_frzn`, so it
+// cannot share GFS's probe.
+//
+// RRFS runs hourly, but only 00/06/12/18Z go out to f084 (verified 2026-12-03:
+// 12Z → 84 frames, 15Z → 18), so cadence 6 deliberately skips the short runs.
+// RRFS took the slot of a retired model TT no longer publishes (see CLAUDE.md).
 const MODEL_CFG = {
-  gfs: { cadenceH: 6, backoffH: 5, maxFrame: 49 },
-  nam: { cadenceH: 6, backoffH: 4, maxFrame: 29 },
-  ecmwf: { cadenceH: 12, backoffH: 8, maxFrame: 41 },
+  gfs: { cadenceH: 6, backoffH: 5, maxFrame: 49, probeField: 'mslp_pcpn' },
+  rrfs: { cadenceH: 6, backoffH: 4, maxFrame: 84, probeField: 'mslp_pcpn_frzn' },
+  ecmwf: { cadenceH: 12, backoffH: 8, maxFrame: 41, probeField: 'mslp_pcpn' },
 };
-const MODEL_FIELDS = new Set(['mslp_pcpn', 'apcpn', 'ref_frzn', 'mslp_wind']);
-const MODEL_REGIONS = new Set(['us', 'wus', 'namer']);
+const MODEL_FIELDS = new Set(['mslp_pcpn', 'mslp_pcpn_frzn', 'apcpn', 'ref_frzn', 'mslp_wind']);
+const MODEL_REGIONS = new Set(['us', 'wus']);
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const pad2 = (n) => String(n).padStart(2, '0');
 
@@ -207,9 +183,10 @@ const modelRunCache = new Map(); // model -> { ts, run }
 async function resolveModelRun(model) {
   const cached = modelRunCache.get(model);
   if (cached && Date.now() - cached.ts < 30 * 60 * 1000) return cached.run;
+  const probeField = (MODEL_CFG[model] || MODEL_CFG.gfs).probeField;
   for (const c of runCandidates(model)) {
     try {
-      const r = await fetch(ttUrl(model, c.stamp, 'mslp_pcpn', 'us', 1), {
+      const r = await fetch(ttUrl(model, c.stamp, probeField, 'us', 1), {
         headers: { 'User-Agent': UA, Referer: 'https://www.tropicaltidbits.com/' },
       });
       const ct = r.headers.get('content-type') || '';
@@ -256,6 +233,154 @@ app.get('/api/model', async (req, res) => {
   }
 });
 
+// ---------------------------------------------------------------------------
+// Open-Meteo model data layer — multi-model suite, 15-min nowcast, RRFS
+// pressure levels, ensembles, and per-model run metadata.
+//
+// Why proxied at all (Open-Meteo is CORS-friendly): caching. Every response is
+// held for OM_TTL_MS (10 min — Open-Meteo's fair-use guidance, and none of
+// these models updates faster than hourly), shared across every browser tab and
+// visitor, so the 5-min dashboard refresh doesn't double the upstream load.
+// Not an open proxy: URLs are built here from src/lib/modelSuite.js — the same
+// builders the client documents — and the only free inputs are lat/lon.
+// ---------------------------------------------------------------------------
+const OM_TTL_MS = 10 * 60 * 1000;
+const OM_CACHE_MAX = 300; // entries; ~5 kinds × 60 locations
+const omCache = new Map(); // url -> { ts, promise }
+
+function omFetch(url) {
+  const hit = omCache.get(url);
+  if (hit && Date.now() - hit.ts < OM_TTL_MS) return hit.promise;
+  // Cache the PROMISE so concurrent identical requests share one upstream call.
+  const promise = (async () => {
+    const r = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'application/json' } });
+    const body = await r.json().catch(() => null);
+    if (!r.ok || !body || body.error) {
+      const e = new Error(body?.reason || `Open-Meteo upstream returned ${r.status}`);
+      e.status = r.status === 429 ? 429 : 502;
+      throw e;
+    }
+    return body;
+  })();
+  omCache.delete(url); // re-insert at the end so eviction stays oldest-first
+  omCache.set(url, { ts: Date.now(), promise });
+  promise.catch(() => omCache.delete(url)); // never cache a failure
+  if (omCache.size > OM_CACHE_MAX) omCache.delete(omCache.keys().next().value); // oldest first
+  return promise;
+}
+
+function parseLatLon(req) {
+  const lat = Number(req.query.lat);
+  const lon = Number(req.query.lon);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+  return { lat, lon };
+}
+
+const OM_KINDS = { suite: suiteUrl, nowcast: nowcastUrl, levels: levelsUrl, ensemble: ensembleUrl };
+
+// All model init times in one call: { [metaId]: meta.json | { error } }.
+// Declared before the :kind route so 'meta' never matches it.
+app.get('/api/om/meta', async (_req, res) => {
+  const entries = await Promise.all(
+    META_IDS.map(async (id) => {
+      try {
+        const m = await omFetch(metaUrl(id));
+        // crs_wkt is a multi-KB projection string nobody downstream reads.
+        const { crs_wkt: _drop, ...rest } = m;
+        return [id, rest];
+      } catch (err) {
+        return [id, { error: String(err.message || err) }];
+      }
+    }),
+  );
+  res.set('Cache-Control', 'public, max-age=600');
+  res.json(Object.fromEntries(entries));
+});
+
+app.get('/api/om/:kind', async (req, res) => {
+  const build = OM_KINDS[req.params.kind];
+  if (!build) return res.status(400).json({ error: 'unknown data kind' });
+  const ll = parseLatLon(req);
+  if (!ll) return res.status(400).json({ error: 'lat/lon required' });
+  try {
+    const body = await omFetch(build(ll.lat, ll.lon));
+    res.set('Cache-Control', 'public, max-age=600');
+    res.json(body);
+  } catch (err) {
+    res.status(err.status || 502).json({ error: `open-meteo ${req.params.kind}: ${err.message || err}` });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Mountains + Coast — registry-driven requests (no free inputs at all)
+// ---------------------------------------------------------------------------
+// Each is ONE multi-location Open-Meteo request built from the registries in
+// src/lib/resorts.js and src/lib/surfSpots.js; response index i ↔ registry
+// entry i. Same 10-min cache and in-flight de-duplication as /api/om/:kind.
+const REGISTRY_KINDS = {
+  resorts: () => resortsUrl(),
+  'resort-levels': () => resortLevelsUrl(),
+  marine: () => marineUrl(),
+  'spot-wind': () => spotWindUrl(),
+};
+app.get('/api/om/registry/:kind', async (req, res) => {
+  const build = REGISTRY_KINDS[req.params.kind];
+  if (!build) return res.status(400).json({ error: 'unknown registry kind' });
+  try {
+    const body = await omFetch(build());
+    res.set('Cache-Control', 'public, max-age=600');
+    res.json(body);
+  } catch (err) {
+    res.status(err.status || 502).json({ error: `open-meteo ${req.params.kind}: ${err.message || err}` });
+  }
+});
+
+// Observation feeds that send no CORS header (CDEC snow sensors, NDBC buoys).
+// Station ids come from the registries only — not an open proxy. 10-min cache,
+// failures never cached.
+const OBS_TTL_MS = 10 * 60 * 1000;
+const obsCache = new Map(); // url -> { ts, promise }
+function obsFetch(url, parse) {
+  const hit = obsCache.get(url);
+  if (hit && Date.now() - hit.ts < OBS_TTL_MS) return hit.promise;
+  const promise = (async () => {
+    const r = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(30000) });
+    if (!r.ok) throw new Error(`upstream ${r.status}`);
+    return parse(await r.text());
+  })();
+  obsCache.set(url, { ts: Date.now(), promise });
+  promise.catch(() => obsCache.delete(url));
+  if (obsCache.size > 100) obsCache.delete(obsCache.keys().next().value);
+  return promise;
+}
+const settled = async (p) => {
+  try {
+    return { ok: true, value: await p };
+  } catch (err) {
+    return { ok: false, error: String(err?.message || err) };
+  }
+};
+
+// { [stationId]: { ok, value: rows[] } | { ok:false, error } } — CDEC JSONDataServlet.
+app.get('/api/obs/cdec', async (_req, res) => {
+  // The URL changes with the PST day, so the cache key rolls over by itself.
+  const entries = await Promise.all(
+    CDEC_IDS.map(async (id) => [id, await settled(obsFetch(cdecUrl(id, OBS_STATIONS[id]), (t) => JSON.parse(t)))]),
+  );
+  res.set('Cache-Control', 'public, max-age=600');
+  res.json(Object.fromEntries(entries));
+});
+
+// { [buoyId]: { ok, value: rows[] newest-first (≤ 48) } | { ok:false, error } } — NDBC realtime2.
+// Parsed here: the raw files are ~600 KB each (45 days); the card needs hours.
+app.get('/api/obs/ndbc', async (_req, res) => {
+  const entries = await Promise.all(
+    BUOY_IDS.map(async (id) => [id, await settled(obsFetch(ndbcUrl(id), (t) => parseNdbc(t).slice(0, 48)))]),
+  );
+  res.set('Cache-Control', 'public, max-age=600');
+  res.json(Object.fromEntries(entries));
+});
+
 // In production (e.g. on Render) this same service also serves the built
 // frontend, so the whole dashboard is one origin/URL. In dev the frontend is
 // served by Vite (5173) and proxies /api here, so this block is inert.
@@ -271,5 +396,7 @@ if (existsSync(distDir)) {
 
 app.listen(PORT, () => {
   console.log(`[proxy] wx-dashboard listening on http://localhost:${PORT}`);
-  console.log(`[proxy] inline image routes: /api/spc-outlook, /api/ndot, /api/zoomearth, /api/model`);
+  console.log(`[proxy] inline image routes: /api/spc-outlook, /api/ndot, /api/model`);
+  console.log(`[proxy] model data (10-min cache): /api/om/{suite,nowcast,levels,ensemble,meta}, /api/om/registry/*`);
+  console.log(`[proxy] observations (10-min cache): /api/obs/{cdec,ndbc}`);
 });

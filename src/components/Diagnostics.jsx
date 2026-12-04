@@ -1,7 +1,10 @@
 import { useState } from 'react';
 import Panel from './Panel.jsx';
 import ThresholdChip from './ThresholdChip.jsx';
-import { displayParts, kmhToMs, fToC, windDir, fmt } from '../lib/units.js';
+import LiveValue from './LiveValue.jsx';
+import { bandPosition } from '../lib/gauge.js';
+import { tierFill } from '../lib/palette.js';
+import { displayParts, kmhToMs, fToC, compass8, fmt } from '../lib/units.js';
 import { useUnits } from '../lib/unitsContext.jsx';
 import {
   CAPE,
@@ -39,59 +42,68 @@ export default function Diagnostics({ diag, location, loading, error }) {
   );
 }
 
+// Every parameter is a compact GAUGE TILE: label (+ band chip) on top, the
+// value colored by its EXISTING threshold band (thresholds.js — never re-tuned
+// here), and, where the parameter has bands, a track with one segment per band
+// and a marker at the value (lib/gauge.js). The band NAME stays in the chip, so
+// color is never the only carrier. Tiles without bands keep the neutral value
+// ink and an empty track slot, so every tile is the same height.
+
 // A registry-formatted quantity. `q` is a units.js quantity key, `si` the value
 // in SI (null → "not provided"). `info` adds an ⓘ tooltip on the label.
-//
-// `bands` (+ optional `bandValue` when the chip should be scored on a derived
-// quantity such as percent-of-normal rather than the raw SI value) attaches the
-// significance chip that turns this grid into a status board.
+// `bands` (+ optional `bandValue` when the band is scored on a derived
+// quantity such as percent-of-normal rather than the raw SI value).
 function Q({ label, q, si, system, info, bands, bandValue, chipTitle }) {
-  if (si == null || Number.isNaN(si)) {
-    return (
-      <div className="metric na">
-        <div className="m-label">{label}</div>
-        <div className="m-value">not provided</div>
-      </div>
-    );
-  }
+  if (si == null || Number.isNaN(si)) return <NotProvided label={label} />;
   const { num, unit } = displayParts(q, si, system);
-  return (
-    <div className="metric">
-      <div className="m-label">
-        {label}
-        {info ? (
-          <span className="m-info" title={info} aria-label={info}>
-            i
-          </span>
-        ) : null}
-      </div>
-      <div className="m-value">
-        {num}
-        {unit ? <span className="m-unit"> {unit}</span> : null}
-      </div>
-      {bands && <ThresholdChip value={bandValue ?? si} bands={bands} title={chipTitle} />}
-    </div>
-  );
+  return <Tile label={label} info={info} num={num} unit={unit} bands={bands} bandValue={bandValue ?? si} chipTitle={chipTitle} />;
 }
 
 // A plain (unit-less / as-is) metric — Haines, PoT, dispersion, ventilation.
 function Metric({ label, value, unit, na, bands, bandValue, chipTitle }) {
-  if (na || value == null) {
-    return (
-      <div className="metric na">
-        <div className="m-label">{label}</div>
-        <div className="m-value">not provided</div>
-      </div>
-    );
-  }
+  if (na || value == null) return <NotProvided label={label} />;
+  return <Tile label={label} num={value} unit={unit} bands={bands} bandValue={bandValue} chipTitle={chipTitle} />;
+}
+
+function NotProvided({ label }) {
   return (
-    <div className="metric">
+    <div className="metric gauge-tile na">
       <div className="m-label">{label}</div>
+      <div className="m-value">not provided</div>
+      <div className="m-gauge m-gauge-empty" aria-hidden="true" />
+    </div>
+  );
+}
+
+function Tile({ label, info, num, unit, bands, bandValue, chipTitle }) {
+  const pos = bands ? bandPosition(bandValue, bands) : null;
+  return (
+    <div className="metric gauge-tile" data-tier={pos?.band.tier}>
+      <div className="m-label">
+        <span className="m-label-text">
+          {label}
+          {info ? (
+            <span className="m-info" title={info} aria-label={info}>
+              i
+            </span>
+          ) : null}
+        </span>
+        {bands && <ThresholdChip value={bandValue} bands={bands} title={chipTitle} />}
+      </div>
       <div className="m-value">
-        {value}
+        <LiveValue value={String(num)} />
         {unit ? <span className="m-unit"> {unit}</span> : null}
       </div>
-      {bands && bandValue != null && <ThresholdChip value={bandValue} bands={bands} title={chipTitle} />}
+      {pos ? (
+        <div className="m-gauge" aria-hidden="true">
+          {bands.map((b, k) => (
+            <span key={k} className="m-gauge-seg" style={{ background: tierFill(b.tier) }} />
+          ))}
+          <span className="m-gauge-mark" style={{ left: `${(pos.position * 100).toFixed(1)}%` }} />
+        </div>
+      ) : (
+        <div className="m-gauge m-gauge-empty" aria-hidden="true" />
+      )}
     </div>
   );
 }
@@ -138,7 +150,7 @@ function Body({ diag, location }) {
   const transportWind =
     transportWindMs == null
       ? null
-      : `${windDir(nws.transportWindDirection?.value)} ${displayParts('windSurface', transportWindMs, system).text}`;
+      : `${compass8(nws.transportWindDirection?.value)} ${displayParts('windSurface', transportWindMs, system).text}`;
 
   return (
     <>

@@ -130,9 +130,9 @@ describe('frame construction', () => {
     expect(span(FULL_DISK)).toBe(110); // 11 gaps × 10 min
   });
 
-  it('marks frame times OBSERVED, unlike the IEM radar frames', () => {
+  it('marks frame times OBSERVED', () => {
     // The stamp is part of the URL we request, so a frame that loads has proven
-    // its own valid time. radar.js cannot say this and marks IEM 'derived'.
+    // its own valid time.
     const frames = buildGoesFrames({ now: NOW, view: 'psw', band: '13' });
     expect(frames.every((f) => f.timeBasis === 'observed')).toBe(true);
     expect(frames.every((f) => parseGoesStamp(f.stamp) === f.time)).toBe(true);
