@@ -36,10 +36,12 @@ watch the terminal for the actual URL it prints.
 
 Stop everything with `Ctrl+C`.
 
-### One-click launch (Windows)
-Double-click **`start-dashboard.bat`** — it installs deps on first run, starts both
-servers, and opens the browser. Right-click it → *Send to → Desktop (create
-shortcut)* for a desktop icon. (Stays local to this PC.)
+### Desktop icon (Windows)
+The desktop icon opens the **live site**, so it always shows the deployed version:
+`chrome_proxy.exe --app=https://weather-dashboard-tipj.onrender.com/`. The old
+`start-dashboard.bat` and its `localhost:5173` icon were removed on 2026-12-30: they
+opened whatever code was on the PC, which fell weeks behind. For local development,
+use `npm run dev`.
 
 ---
 
