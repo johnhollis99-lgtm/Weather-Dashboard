@@ -238,7 +238,7 @@ export default function App() {
       {!layerRes.loading && omNotice && (
         <div className="om-notice" role="status">
           Showing forecast data saved at {new Date(omNotice.oldestAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.{' '}
-          {omNotice.limited ? 'Open-Meteo’s free daily limit has been reached on this connection' : 'Open-Meteo cannot be reached'}; it will update by itself.
+          {omNotice.limited ? 'Open-Meteo’s free daily limit has been reached on this connection' : omNotice.busy ? 'Open-Meteo is refusing requests for now' : 'Open-Meteo cannot be reached'}; it will update by itself.
         </div>
       )}
 

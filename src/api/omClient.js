@@ -18,7 +18,10 @@
 //  3. On a rate-limit answer we STOP asking that host for a while and show the
 //     last good data, labelled. We do not re-send the request by another route:
 //     a 429 means "slow down", not "come from a different address".
-//  4. The server route is only for an unreachable Open-Meteo (a network filter,
+//     Short refusals (per-minute, too many at once) wait and retry on their own.
+//  4. At most MAX_ACTIVE requests per host at a time, forecast before extras.
+//     The first deploy fired ~20 at once on page load and had 7 refused.
+//  5. The server route is only for an unreachable Open-Meteo (a network filter,
 //     an ad blocker), where the request never arrived.
 //
 // Storage: keys are prefixed `wx-om:`. Conductor serves this app same-origin,
@@ -45,10 +48,16 @@ export const MAX_STALE_MS = 12 * 3600_000;
 const PREFIX = 'wx-om:';
 const MAX_ENTRIES = 40;
 const TIMEOUT_MS = 25_000;
+const MAX_ACTIVE = 3;
+const MAX_TRIES = 4;
+const MAX_WAIT_MS = 70_000; // longest pause a panel will sit through; longer ones fail visibly
+// Lower runs first. Everything not named here is an extra section.
+const PRIORITY = { suite: 0, gfs: 0, meta: 1, nowcast: 1, levels: 1, sounding: 2 };
 
 const mem = new Map(); //      key -> { at, body }
 const inflight = new Map(); // key -> promise
-const pausedUntil = new Map(); // host -> epoch ms
+const pausedUntil = new Map(); // host -> { until: epoch ms, reason }
+const lanes = new Map(); //    host -> { active, queue }
 const stale = new Map(); //    kind -> { at, reason }  (what is on screen past its TTL)
 
 const store = () => {
@@ -112,11 +121,34 @@ function writeCache(key, hit) {
 
 class RateLimited extends Error {}
 
+// Per-host queue: best priority first, newest first within one priority, so
+// when geolocation moves the page the new location's data overtakes the old.
+let seq = 0;
+async function inLane(host, kind, run) {
+  if (!lanes.has(host)) lanes.set(host, { active: 0, queue: [] });
+  const lane = lanes.get(host);
+  if (lane.active >= MAX_ACTIVE) {
+    await new Promise((go) => {
+      lane.queue.push({ p: PRIORITY[kind] ?? 3, n: seq++, go });
+      lane.queue.sort((a, b) => a.p - b.p || b.n - a.n);
+    });
+  } else lane.active++;
+  try {
+    return await run();
+  } finally {
+    const next = lane.queue.shift();
+    if (next) next.go(); // hands its place straight over
+    else lane.active--;
+  }
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
 /** How long to leave a host alone after it says we are over a limit. */
 export function pauseMsFor(reason) {
-  if (/minut/i.test(reason)) return 90_000;
+  if (/minut/i.test(reason)) return 61_000;
   if (/hour/i.test(reason)) return 20 * 60_000;
-  return 60 * 60_000; // daily (or unspecified): look again once an hour
+  if (/dail|month/i.test(reason)) return 60 * 60_000;
+  return 5_000; // "too many concurrent requests", or wording we do not know
 }
 
 async function getJSON(url) {
@@ -129,6 +161,37 @@ async function getJSON(url) {
     throw e;
   }
   return body;
+}
+
+const limitText = (reason) =>
+  /dail/i.test(reason)
+    ? 'Open-Meteo’s free daily limit is used up on this connection. It resets daily; this panel retries by itself.'
+    : `Open-Meteo is refusing requests for now (“${reason}”). This panel retries by itself.`;
+
+/** Direct request with the lane, pauses and retries. canWait=false: fail fast, the caller has data to show. */
+async function direct(host, kind, url, now, canWait) {
+  const t0 = Date.now();
+  const clock = () => now + (Date.now() - t0);
+  for (let tries = 1; ; tries++) {
+    const pause = pausedUntil.get(host);
+    const left = pause ? pause.until - clock() : 0;
+    if (left > 0) {
+      if (!canWait || left > MAX_WAIT_MS) throw new RateLimited(pause.reason);
+      await sleep(left);
+    }
+    try {
+      return await inLane(host, kind, () => {
+        const p = pausedUntil.get(host); // may have been set while we queued
+        if (p && p.until > clock()) throw new RateLimited(p.reason);
+        return getJSON(url);
+      });
+    } catch (err) {
+      if (!(err instanceof RateLimited)) throw err;
+      const known = pausedUntil.get(host);
+      if (!known || known.until <= clock()) pausedUntil.set(host, { until: clock() + pauseMsFor(err.message) * (tries > 1 ? 2 : 1), reason: err.message });
+      if (!canWait || tries >= MAX_TRIES || pausedUntil.get(host).until - clock() > MAX_WAIT_MS) throw err;
+    }
+  }
 }
 
 /**
@@ -150,16 +213,11 @@ export async function omFetch(kind, url, { server = null, now = Date.now() } = {
   const host = new URL(url).host;
   const p = (async () => {
     try {
-      if ((pausedUntil.get(host) ?? 0) > now) throw new RateLimited('request limit reached');
       let body;
       try {
-        body = await getJSON(url);
+        body = await direct(host, kind, url, now, !(hit && now - hit.at < MAX_STALE_MS));
       } catch (err) {
-        if (err instanceof RateLimited) {
-          pausedUntil.set(host, now + pauseMsFor(err.message));
-          throw err;
-        }
-        if (err.answered || !server) throw err;
+        if (err instanceof RateLimited || err.answered || !server) throw err;
         body = await getJSON(server); // never reached Open-Meteo: try our own server
       }
       writeCache(url, { at: now, body });
@@ -168,13 +226,13 @@ export async function omFetch(kind, url, { server = null, now = Date.now() } = {
     } catch (err) {
       const limited = err instanceof RateLimited;
       if (hit && now - hit.at < MAX_STALE_MS) {
-        stale.set(kind, { at: hit.at, reason: limited ? 'limit' : 'unreachable' });
+        stale.set(kind, { at: hit.at, reason: !limited ? 'unreachable' : /dail/i.test(err.message) ? 'limit' : 'busy' });
         return hit.body;
       }
       stale.delete(kind);
       throw new Error(
         limited
-          ? 'Open-Meteo’s free request limit is used up for this connection. It resets daily; this panel retries by itself.'
+          ? limitText(err.message)
           : `Open-Meteo: ${err?.message || err}`,
       );
     } finally {
@@ -185,11 +243,11 @@ export async function omFetch(kind, url, { server = null, now = Date.now() } = {
   return p;
 }
 
-/** What is being shown past its refresh time: { oldestAt, limited, kinds } | null. */
+/** What is being shown past its refresh time: { oldestAt, limited, busy, kinds } | null. */
 export function omStaleNotice() {
   if (!stale.size) return null;
   const v = [...stale.values()];
-  return { oldestAt: Math.min(...v.map((s) => s.at)), limited: v.some((s) => s.reason === 'limit'), kinds: [...stale.keys()] };
+  return { oldestAt: Math.min(...v.map((s) => s.at)), limited: v.some((s) => s.reason === 'limit'), busy: v.some((s) => s.reason === 'busy'), kinds: [...stale.keys()] };
 }
 
 /** Weighted cost of one Open-Meteo request (their published formula, conservative 7-day step). */
@@ -206,5 +264,6 @@ export function _resetOmClient() {
   mem.clear();
   inflight.clear();
   pausedUntil.clear();
+  lanes.clear();
   stale.clear();
 }

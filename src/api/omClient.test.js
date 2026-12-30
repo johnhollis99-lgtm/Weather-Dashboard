@@ -66,6 +66,7 @@ describe('omFetch', () => {
   it('with nothing saved, fails with a sentence a person can use', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => json({ error: true, reason: 'Daily limit' }, 429)));
     await expect(omFetch('suite', U)).rejects.toThrow(/resets daily/);
+    await expect(omFetch('levels', `${U}2`)).rejects.toThrow(/resets daily/); // the pause keeps its reason
   });
 
   it('will not show a forecast older than 12 h', async () => {
@@ -88,6 +89,50 @@ describe('omFetch', () => {
     expect(pauseMsFor('Minutely API request limit exceeded')).toBeLessThan(2 * MIN);
     expect(pauseMsFor('Hourly API request limit exceeded')).toBe(20 * MIN);
     expect(pauseMsFor('Daily API request limit exceeded')).toBe(60 * MIN);
+    expect(pauseMsFor('Too many concurrent requests')).toBeLessThan(10_000);
+    expect(pauseMsFor('something new')).toBeLessThan(10_000); // never read as "daily"
+  });
+});
+
+// The 2026-12-30 deploy: ~20 requests fired at once on page load, 7 refused,
+// and the refusal was taken for the daily limit, blanking every panel for an hour.
+describe('page-load burst', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('never has more than 3 requests in flight, and runs the forecast first', async () => {
+    let active = 0;
+    let peak = 0;
+    const order = [];
+    vi.stubGlobal('fetch', vi.fn(async (u) => {
+      order.push(new URL(u).searchParams.get('k'));
+      peak = Math.max(peak, ++active);
+      await new Promise((r) => setTimeout(r, 3));
+      active--;
+      return json({ v: 1 });
+    }));
+    const kinds = ['resorts', 'resortLevels', 'spotWind', 'sounding', 'levels', 'gfs', 'suite'];
+    await Promise.all(kinds.map((k) => omFetch(k, `${U}&k=${k}`)));
+    expect(peak).toBe(3);
+    expect(order.slice(3)).toEqual(['suite', 'gfs', 'levels', 'sounding']);
+  });
+
+  it.each(['Too many concurrent requests', 'Minutely API request limit exceeded. Please try again in one minute.'])('"%s": every panel still fills in by itself', async (reason) => {
+    vi.useFakeTimers();
+    let n = 0;
+    vi.stubGlobal('fetch', vi.fn(async () => (++n <= 3 ? json({ error: true, reason }, 429) : json({ v: 'ok' }))));
+    const all = Promise.all([1, 2, 3, 4, 5].map((i) => omFetch('suite', `${U}&i=${i}`)));
+    await vi.advanceTimersByTimeAsync(200_000);
+    expect(await all).toEqual(Array(5).fill({ v: 'ok' }));
+  });
+
+  it('gives up, saying why, if the refusals do not stop', async () => {
+    vi.useFakeTimers();
+    const f = vi.fn(async () => json({ error: true, reason: 'Too many concurrent requests' }, 429));
+    vi.stubGlobal('fetch', f);
+    const p = expect(omFetch('suite', U)).rejects.toThrow(/Too many concurrent/);
+    await vi.advanceTimersByTimeAsync(300_000);
+    await p;
+    expect(f.mock.calls.length).toBeLessThanOrEqual(4);
   });
 });
 

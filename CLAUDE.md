@@ -41,7 +41,8 @@ link-out only (no embed, no proxy): NDOT 511 (nvroads.com), Zoom Earth
   10-min cycle (~19,000/day per open tab) used up Render's shared IP and blanked The Read, meteogram,
   7-day, Mountains and spot wind. Now browser-direct, per-model TTLs, cached in localStorage under
   `wx-om:*` (Conductor shares this origin's storage: never touch other keys), last good data ≤ 12 h on a
-  429, and no re-route after a 429. `omClient.test.js` fails if one tab would exceed 5,000 calls/day —
+  429, and no re-route after a 429. Max 3 in flight per host, forecast first: ~20 at once gets refused
+  with 429s that are NOT the daily limit, so never treat an unread 429 as "daily". `omClient.test.js` fails if one tab would exceed 5,000 calls/day —
   adding a request or shortening a TTL must pass it.
 - **Roads & Cameras** (`RoadsCameras.jsx`, `RoadProfile.jsx`, `RoadCam.jsx`; strip under the alerts):
   `src/lib/corridors.js` = registry (route, milepost range, elevation profile, cameras, outside links);
