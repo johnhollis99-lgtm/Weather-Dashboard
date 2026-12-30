@@ -237,14 +237,14 @@ app.get('/api/model', async (req, res) => {
 // Open-Meteo model data layer — multi-model suite, 15-min nowcast, RRFS
 // pressure levels, ensembles, and per-model run metadata.
 //
-// Why proxied at all (Open-Meteo is CORS-friendly): caching. Every response is
-// held for OM_TTL_MS (10 min — Open-Meteo's fair-use guidance, and none of
-// these models updates faster than hourly), shared across every browser tab and
-// visitor, so the 5-min dashboard refresh doesn't double the upstream load.
+// FALLBACK ONLY since 2026-12-30. The browser calls Open-Meteo directly
+// (src/api/omClient.js explains why: these routes spent the whole 10,000-call
+// daily allowance of Render's shared IP). They answer only a browser that could
+// not reach Open-Meteo at all. Responses are held for OM_TTL_MS.
 // Not an open proxy: URLs are built here from src/lib/modelSuite.js — the same
 // builders the client documents — and the only free inputs are lat/lon.
 // ---------------------------------------------------------------------------
-const OM_TTL_MS = 10 * 60 * 1000;
+const OM_TTL_MS = 60 * 60 * 1000;
 const OM_CACHE_MAX = 300; // entries; ~5 kinds × 60 locations
 const omCache = new Map(); // url -> { ts, promise }
 
@@ -397,6 +397,6 @@ if (existsSync(distDir)) {
 app.listen(PORT, () => {
   console.log(`[proxy] wx-dashboard listening on http://localhost:${PORT}`);
   console.log(`[proxy] inline image routes: /api/spc-outlook, /api/ndot, /api/model`);
-  console.log(`[proxy] model data (10-min cache): /api/om/{suite,nowcast,levels,ensemble,meta}, /api/om/registry/*`);
+  console.log(`[proxy] model data fallback (60-min cache): /api/om/{suite,nowcast,levels,ensemble,meta}, /api/om/registry/*`);
   console.log(`[proxy] observations (10-min cache): /api/obs/{cdec,ndbc}`);
 });

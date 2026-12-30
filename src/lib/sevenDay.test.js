@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agreementTitle, buildSevenDay, periodsByDate } from './sevenDay.js';
+import { agreementTitle, buildSevenDay, nwsOnlyStrips, periodsByDate } from './sevenDay.js';
 import { dailyStrips } from './timingStrips.js';
 import { ENSEMBLE_MODELS, initsFromChips, normalizeSuite, runChips } from './modelSuite.js';
 import { combinedAgreement } from './agreement.js';
@@ -64,5 +64,21 @@ describe('helpers', () => {
     expect(t).toMatch(/^Low agreement \(derived\)\. GEFS and AIGEFS disagree/);
     expect(t).toContain('GEFS (31 members): high 1C–4C (10–90%), 90% wet, precip 0mm–10mm (mean 4mm)');
     expect(agreementTitle(null)).toMatch(/unavailable/);
+  });
+});
+
+describe('nwsOnlyStrips', () => {
+  it('keeps the official days on screen when the models are unavailable', () => {
+    const periods = [
+      { startTime: '2026-12-30T06:00:00-08:00', isDaytime: true, temperature: 36, temperatureUnit: 'F', shortForecast: 'Heavy Snow' },
+      { startTime: '2026-12-30T18:00:00-08:00', isDaytime: false, temperature: 24, temperatureUnit: 'F', shortForecast: 'Snow' },
+      { startTime: '2026-12-31T06:00:00-08:00', isDaytime: true, temperature: 34, temperatureUnit: 'F', shortForecast: 'Snow Showers' },
+    ];
+    const days = buildSevenDay({ strips: nwsOnlyStrips(periods), periods, today: '2026-12-30' });
+    expect(days.map((d) => [d.name, Math.round(d.hiC * 1.8 + 32), d.sentence, d.source])).toEqual([
+      ['Today', 36, 'Heavy Snow', 'NWS'],
+      ['Thu', 34, 'Snow Showers', 'NWS'],
+    ]);
+    expect(days[0].blocks.every((b) => b.missing)).toBe(true);
   });
 });

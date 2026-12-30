@@ -1,10 +1,12 @@
-// Mountains fetchers. Open-Meteo and CDEC go through the proxy (cache; CDEC has
-// no CORS); SNOTEL (NRCS AWDB) is CORS-enabled and fetched from the browser.
+// Mountains fetchers. Open-Meteo is browser-direct through omClient.js (server
+// route as network fallback only); SNOTEL (NRCS AWDB) is CORS-enabled and fetched
+// from the browser; CDEC has no CORS and goes through the proxy.
 // Every piece settles independently — one dead feed leaves the rest usable.
 
 import { RESORTS, RESORT_POINTS } from '../lib/resorts.js';
 import { OBS_STATIONS } from '../lib/obsStations.js';
-import { LEVELS_HPA, awdbUrl, normalizeResortPoint, parseAwdb, parseCdec, resortCard } from '../lib/mountains.js';
+import { LEVELS_HPA, awdbUrl, normalizeResortPoint, parseAwdb, parseCdec, resortCard, resortLevelsUrl, resortsUrl } from '../lib/mountains.js';
+import { omFetch } from './omClient.js';
 import { derivedSnowLevels } from '../lib/snowLevel.js';
 
 async function getJSON(url) {
@@ -38,14 +40,15 @@ const SNOTEL_IDS = Object.entries(OBS_STATIONS)
  */
 export async function loadMountains({ inits = {}, now = Date.now(), base = '' } = {}) {
   const [model, levels, snotel, cdec] = await Promise.all([
-    settle(getJSON(`${base}/api/om/registry/resorts`)),
-    settle(getJSON(`${base}/api/om/registry/resort-levels`)),
+    settle(omFetch('resorts', resortsUrl(), { server: `${base}/api/om/registry/resorts` })),
+    settle(omFetch('resortLevels', resortLevelsUrl(), { server: `${base}/api/om/registry/resort-levels` })),
     settle(getJSON(awdbUrl(SNOTEL_IDS, now))),
     settle(getJSON(`${base}/api/obs/cdec`)),
   ]);
-  if (!model.ok) throw new Error(`model snow unavailable: ${model.error}`);
+  // Measured snow depth stands on its own: a model outage must not hide it.
+  if (!model.ok && !snotel.ok && !cdec.ok) throw new Error(`model snow unavailable: ${model.error}`);
 
-  const locs = Array.isArray(model.value) ? model.value : [model.value];
+  const locs = model.ok ? (Array.isArray(model.value) ? model.value : [model.value]) : [];
   const points = {};
   RESORT_POINTS.forEach((p, i) => {
     try {
@@ -71,13 +74,16 @@ export async function loadMountains({ inits = {}, now = Date.now(), base = '' } 
     } catch {
       snowLevels = [];
     }
-    return resortCard({ resort, base: points[resort.id]?.base, summit: points[resort.id]?.summit, snowLevels, obs, now });
+    const card = resortCard({ resort, base: points[resort.id]?.base, summit: points[resort.id]?.summit, snowLevels, obs, now });
+    // "Off-season" claims no snow is forecast. Without a forecast, never claim it.
+    return model.ok ? card : { ...card, offSeason: false };
   });
 
   return {
     now,
     cards,
     errors: {
+      'model snow': model.ok ? null : model.error,
       levels: levels.ok ? null : levels.error,
       snotel: snotel.ok ? null : snotel.error,
       cdec: cdec.ok ? null : cdec.error,

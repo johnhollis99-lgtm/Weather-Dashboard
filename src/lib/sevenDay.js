@@ -62,6 +62,20 @@ export function buildSevenDay({ strips = [], agreement = null, periods = [], tod
   });
 }
 
+/**
+ * Stand-in strips when the models cannot be read: the official NWS days with no
+ * precipitation blocks. A model outage must not take the NWS forecast down too.
+ */
+export function nwsOnlyStrips(periods) {
+  return [...periodsByDate(periods)].slice(0, 7).map(([date, p]) => ({
+    date,
+    blocks: Array.from({ length: 8 }, () => ({ type: 'none', missing: true })),
+    sentence: (p.day || p.night)?.shortForecast ?? '',
+    source: 'NWS',
+    stepH: null,
+  }));
+}
+
 /** Tooltip text for the agreement bar (derived; per ensemble). */
 export function agreementTitle(a, fmtTemp, fmtPrecip) {
   if (!a?.level) return 'Ensemble agreement unavailable for this day.';

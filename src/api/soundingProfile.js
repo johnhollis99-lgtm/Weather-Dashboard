@@ -6,6 +6,8 @@
 
 import { saturationVaporPressure, dewpointFromVaporPressure } from '../lib/soundingMath.js';
 import { nearestHourIndex } from '../lib/diagnostics.js';
+import { roundCoord } from '../lib/modelSuite.js';
+import { omFetch } from './omClient.js';
 
 const LEVELS = [
   1000, 975, 950, 925, 900, 850, 800, 750, 700, 650, 600, 550, 500, 450, 400, 350, 300, 250, 200, 150,
@@ -32,12 +34,9 @@ export async function getSoundingProfile(lat, lon) {
   );
 
   const url =
-    `https://api.open-meteo.com/v1/gfs?latitude=${lat}&longitude=${lon}` +
+    `https://api.open-meteo.com/v1/gfs?latitude=${roundCoord(lat)}&longitude=${roundCoord(lon)}` +
     `&hourly=${vars.join(',')}&forecast_days=1&timezone=auto&wind_speed_unit=kn`;
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`Open-Meteo ${res.status}`);
-  const j = await res.json();
-  if (j.error) throw new Error(j.reason || 'Open-Meteo error');
+  const j = await omFetch('sounding', url);
   const h = j.hourly;
   if (!h?.time?.length) throw new Error('no hourly data');
 

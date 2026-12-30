@@ -1934,3 +1934,72 @@ body.wx-standalone { background: #060A11; color: #E7EEF5; }
 @media (max-width: 700px) {
   .wx-dash .cc-temp { font-size: clamp(52px, 19cqi, 84px); }
 }
+
+/* ---- Roads & Cameras ---- */
+.wx-dash #roads { scroll-margin-top: 120px; }
+.wx-dash .road-strip {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px;
+  margin: 8px 16px 0; padding: 8px 14px; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--bg-panel); color: var(--ink-1); font-size: 12px; text-decoration: none;
+}
+.wx-dash .road-strip:hover { border-color: var(--accent); }
+.wx-dash .road-strip-label { font-weight: 600; color: var(--ink-0); }
+.wx-dash .road-strip-item { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.wx-dash .road-badge {
+  display: inline-block; font-weight: 700; font-size: 17px; line-height: 1; padding: 8px 12px; border-radius: 6px;
+  color: #10151c; background: var(--lv); white-space: nowrap;
+}
+.wx-dash .road-badge.is-small { font-size: 11px; padding: 3px 7px; border-radius: 4px; }
+.wx-dash .road-badge.is-none { background: transparent; color: var(--ink-1); border: 1px dashed var(--ink-2); }
+.wx-dash .road-badge.is-small[data-level='clear'] { background: transparent; color: #7CF0B5; border: 1px solid #2c6b4d; padding: 2px 6px; }
+.wx-dash .road-verdict { display: flex; align-items: center; gap: 14px; }
+.wx-dash .road-verdict p { margin: 0; font-size: 15px; line-height: 1.4; color: var(--ink-0); }
+.wx-dash .road-means { margin: 10px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--ink-1); }
+.wx-dash .road-profile { margin: 12px 0 10px; min-height: 178px; }
+.wx-dash .road-profile svg { display: block; max-width: 100%; }
+.wx-dash .rp-name { font-size: 11px; font-weight: 600; fill: var(--ink-0); }
+.wx-dash .rp-ft { font-size: 10px; font-weight: 400; fill: var(--ink-1); }
+.wx-dash .rp-level { font-size: 11px; font-weight: 700; paint-order: stroke; stroke: var(--bg-panel); stroke-width: 3px; }
+.wx-dash .rp-nv { font-size: 10px; fill: var(--ink-1); }
+.wx-dash .rp-cam { cursor: pointer; outline: none; }
+.wx-dash .rp-dot { fill: var(--bg-panel); stroke: var(--ink-0); stroke-width: 1.6; }
+.wx-dash .rp-cam:hover .rp-dot, .wx-dash .rp-cam:focus-visible .rp-dot { fill: var(--accent); stroke-width: 3; }
+.wx-dash .road-line { margin: 6px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--ink-1); }
+.wx-dash .road-line strong { color: var(--ink-0); font-weight: 600; }
+.wx-dash .road-wx { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: 12px; color: var(--ink-1); }
+.wx-dash .road-wx strong { color: var(--ink-0); }
+.wx-dash .road-wx .is-freezing strong { color: #7fd0ff; }
+.wx-dash .road-signs { margin-top: 8px; font-size: 12.5px; color: var(--ink-1); }
+.wx-dash .road-signs summary { cursor: pointer; }
+.wx-dash .road-signs ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; }
+.wx-dash .road-sign {
+  display: inline-block; font-family: var(--font-data); font-size: 11.5px; color: #FFC145; background: #0a0c0f;
+  border: 1px solid #39332a; border-radius: 3px; padding: 3px 7px; line-height: 1.45;
+}
+.wx-dash .road-alts { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px 22px; }
+.wx-dash .road-alt-head { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.wx-dash .road-alt small { display: block; margin-top: 4px; font-size: 12px; line-height: 1.45; color: var(--ink-1); }
+.wx-dash .cam-head { flex-wrap: wrap; }
+.wx-dash .cam-head .mtn-bar { margin: 0 0 0 auto; }
+.wx-dash .cam-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+.wx-dash .cam { display: block; color: var(--ink-0); text-decoration: none; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); background: var(--surface-2); }
+.wx-dash .cam:hover, .wx-dash .cam:focus-visible { border-color: var(--accent); }
+.wx-dash .cam.is-picked { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.wx-dash .cam-pic { position: relative; display: block; aspect-ratio: 16 / 12; background: #0a0c0f; overflow: hidden; }
+.wx-dash .cam-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.wx-dash .cam-offline img, .wx-dash .cam-error img, .wx-dash .cam-loading img { opacity: 0; }
+.wx-dash .cam-msg { position: absolute; inset: 0; display: grid; place-items: center; padding: 10px; text-align: center; font-size: 12px; color: var(--ink-1); }
+.wx-dash .cam-live { position: absolute; right: 6px; top: 6px; font-size: 10.5px; padding: 2px 6px; border-radius: 4px; background: rgba(8, 11, 15, 0.78); color: #fff; }
+.wx-dash .cam-cap { display: block; padding: 7px 9px 9px; }
+.wx-dash .cam-cap strong { display: block; font-size: 12.5px; font-weight: 600; line-height: 1.3; }
+.wx-dash .cam-cap small { font-size: 11px; color: var(--ink-1); }
+.wx-dash .cam-old { color: var(--tier-moderate); font-weight: 600; }
+.wx-dash .cam-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 4px 22px; }
+.wx-dash .cam-links ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+.wx-dash .cam-links small { color: var(--ink-2); font-size: 11px; }
+.wx-dash .om-notice { margin: 8px 16px 0; padding: 8px 14px; border: 1px solid #6b5326; border-radius: 10px; font-size: 12.5px; color: var(--ink-0); background: var(--bg-panel); }
+@media (max-width: 600px) {
+  .wx-dash .cam-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .wx-dash .road-verdict { align-items: flex-start; flex-direction: column; gap: 10px; }
+  .wx-dash .road-strip { gap: 6px 12px; }
+}

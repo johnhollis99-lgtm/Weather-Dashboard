@@ -1,5 +1,5 @@
-// Coast fetchers. Open-Meteo (marine + spot wind) and NDBC buoys go through
-// the proxy (cache; NDBC has no CORS); NOAA CO-OPS tides and the NWS Surf Zone
+// Coast fetchers. Open-Meteo (marine + spot wind) is browser-direct through
+// omClient.js; NDBC buoys go through the proxy (no CORS); NOAA CO-OPS tides and the NWS Surf Zone
 // Forecast (api.weather.gov) are CORS-enabled and fetched from the browser.
 // Every piece settles independently.
 //
@@ -14,6 +14,7 @@
 
 import { OFFSHORE_IDS, OFFSHORE_POINTS, SRF_OFFICES, SURF_SPOTS } from '../lib/surfSpots.js';
 import { SRF_LIST_URL, SRF_PAGE_URL, SRF_PRODUCT_URL, parseSrf, srfForZone } from '../lib/srf.js';
+import { omFetch } from './omClient.js';
 import {
   breakSeries,
   breakingRange,
@@ -21,12 +22,14 @@ import {
   classifyWind,
   exposureNote,
   hourAt,
+  marineUrl,
   nextTides,
   normalizeMarine,
   normalizeSpotWind,
   parseTideCurve,
   parseTideEvents,
   pickBuoy,
+  spotWindUrl,
   surfOutlook,
   tideUrl,
   windowed,
@@ -122,8 +125,8 @@ async function loadSrf(office) {
 export async function loadCoast({ now = Date.now(), base = '' } = {}) {
   const stations = [...new Set(SURF_SPOTS.map((s) => s.tideStation.id))];
   const [marine, wind, ndbc, srfs, ...tides] = await Promise.all([
-    settle(getJSON(`${base}/api/om/registry/marine`)),
-    settle(getJSON(`${base}/api/om/registry/spot-wind`)),
+    settle(omFetch('marine', marineUrl(), { server: `${base}/api/om/registry/marine` })),
+    settle(omFetch('spotWind', spotWindUrl(), { server: `${base}/api/om/registry/spot-wind` })),
     settle(getJSON(`${base}/api/obs/ndbc`)),
     Promise.all(SRF_OFFICES.map((o) => settle(loadSrf(o)))),
     ...stations.flatMap((id) => [settle(getJSON(tideUrl(id, 'hilo', now))), settle(getJSON(tideUrl(id, 'h', now)))]),

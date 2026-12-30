@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useUnits } from '../lib/unitsContext.jsx';
 import { display, displayParts } from '../lib/units.js';
-import { AGREEMENT_COLOR, AGREEMENT_WORD, agreementTitle, buildSevenDay } from '../lib/sevenDay.js';
+import { AGREEMENT_COLOR, AGREEMENT_WORD, agreementTitle, buildSevenDay, nwsOnlyStrips } from '../lib/sevenDay.js';
 import { localDateStr } from '../lib/localClock.js';
 import { precipColor } from '../lib/meteogram.js';
 import LiveValue from './LiveValue.jsx';
@@ -20,7 +20,13 @@ const FT_PER_M = 3.28084;
 export default function SevenDay({ layer, forecast, location, selectedDay, onSelectDay }) {
   const { system } = useUnits();
   const suite = layer?.suite?.ok ? layer.suite.value : null;
-  const strips = layer?.strips?.ok ? layer.strips.value : null;
+  const modelStrips = layer?.strips?.ok ? layer.strips.value : null;
+  const stripsError = layer?.strips && !layer.strips.ok ? layer.strips.error : null;
+  const nws = forecast?.data;
+  const strips = useMemo(
+    () => modelStrips ?? (stripsError && nws?.length ? nwsOnlyStrips(nws) : null),
+    [modelStrips, stripsError, nws],
+  );
 
   const days = useMemo(() => {
     if (!strips) return null;
@@ -67,6 +73,7 @@ export default function SevenDay({ layer, forecast, location, selectedDay, onSel
           </div>
         ) : (
           <div className="sd-list">
+            {stripsError && <p className="mtn-warn">⚠ Official NWS days only. Hourly model timing is unavailable: {stripsError}</p>}
             <div className="sd-axis" aria-hidden="true">
               <span />
               <span />

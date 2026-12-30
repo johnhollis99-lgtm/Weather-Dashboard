@@ -16,6 +16,8 @@ import {
   getActiveAlerts,
 } from './api/nws.js';
 import { getGfs, getAirQuality } from './api/openMeteo.js';
+import { omStaleNotice } from './api/omClient.js';
+import { loadRoads } from './api/roads.js';
 
 import LocationPicker from './components/LocationPicker.jsx';
 import UnitToggle from './components/UnitToggle.jsx';
@@ -34,6 +36,7 @@ import { WindyRadar, WindyWind, WindyWaves } from './components/WindyMaps.jsx';
 import ModelMaps from './components/ModelMaps.jsx';
 import AirQuality from './components/AirQuality.jsx';
 import Roads from './components/Roads.jsx';
+import RoadsCameras, { RoadStrip } from './components/RoadsCameras.jsx';
 import DiagnosticSoundingPanel from './components/DiagnosticSoundingPanel.jsx';
 import Section from './components/Section.jsx';
 import SpcOutlook from './components/SpcOutlook.jsx';
@@ -94,9 +97,21 @@ export default function App() {
     locateMe();
   }, [locateMe]);
 
+  // Refresh every 5 min, but only while someone is looking: a hidden tab asks
+  // for nothing, and catches up the moment it is shown again.
   useEffect(() => {
-    const t = setInterval(() => setTick((x) => x + 1), REFRESH_MS);
-    return () => clearInterval(t);
+    let last = Date.now();
+    const run = () => {
+      if (document.hidden || Date.now() - last < REFRESH_MS - 1000) return;
+      last = Date.now();
+      setTick((x) => x + 1);
+    };
+    const t = setInterval(run, REFRESH_MS);
+    document.addEventListener('visibilitychange', run);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', run);
+    };
   }, []);
 
   const { lat, lon } = location;
@@ -115,9 +130,11 @@ export default function App() {
 
   const gfs = useAsync(() => getGfs(lat, lon), [lat, lon, tick]);
   const airQuality = useAsync(() => getAirQuality(lat, lon), [lat, lon, tick]);
+  // Fixed Tahoe corridors, so independent of the selected location.
+  const roads = useAsync(() => loadRoads(), [tick]);
 
   // The model data layer (multi-model suite, nowcast, snow level, agreement,
-  // timing strips, forecast point) — one call through the /api/om proxy. It
+  // timing strips, forecast point), cached per model in api/omClient.js. It
   // waits for the gridpoint fetch to SETTLE (data or error) so it can reuse
   // App's grid instead of fetching it twice; on a grid failure it fetches its
   // own. The previous result stays on screen while a refresh is in flight, so
@@ -178,6 +195,8 @@ export default function App() {
     [tick, lat, lon],
   );
 
+  const omNotice = omStaleNotice();
+
   // Freshness of the underlying fetches, for the header indicator.
   const anyLoading =
     points.loading || forecast.loading || grid.loading || obs.loading || gfs.loading || alerts.loading || layerRes.loading;
@@ -215,8 +234,15 @@ export default function App() {
       </header>
 
       <AlertsBanner alerts={alerts} parsed={parsedAlerts} />
+      <RoadStrip roads={roads} />
+      {!layerRes.loading && omNotice && (
+        <div className="om-notice" role="status">
+          Showing forecast data saved at {new Date(omNotice.oldestAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.{' '}
+          {omNotice.limited ? 'Open-Meteo’s free daily limit has been reached on this connection' : 'Open-Meteo cannot be reached'}; it will update by itself.
+        </div>
+      )}
 
-      {/* Page order (v2): The Read + Now · Meteogram · Radar + Satellite ·
+      {/* Page order (v2): The Read + Now · Meteogram · Roads + Cameras · Radar + Satellite ·
           7-day + Diagnostics · Mountains/Coast (by relevance) · Wind/Snow/Air ·
           Sounding + Model maps · Windy wind/waves · SPC · Travel. */}
       <main className="wx-main">
@@ -260,6 +286,9 @@ export default function App() {
             />
           </div>
         </Section>
+
+        {/* ── 2b. ROADS + CAMERAS ───────────────────────────────────── */}
+        <RoadsCameras roads={roads} />
 
         {/* ── 3. RADAR + SATELLITE ──────────────────────────────────── */}
         <Section
@@ -385,7 +414,7 @@ export default function App() {
           <strong>Sources:</strong> NWS / api.weather.gov · Open-Meteo (RRFS, HRRR, NBM, GFS, AIGFS, GEFS + AIGEFS ensembles, Air Quality, Geocoding) ·
           NOAA/NESDIS/STAR GOES-18 · Zoom Earth (satellite &amp; storms) ·
           Windy.com (radar/wind/waves embeds) · Tropical Tidbits (model maps) · NOAA SPC (convective &amp; fire-weather
-          outlooks) · Caltrans QuickMap · Nevada DOT 511 · NRCS SNOTEL &amp; CA DWR CDEC (snow) · Open-Meteo Marine · NDBC / CDIP
+          outlooks) · Caltrans CWWP2 + QuickMap · Nevada DOT 511 (cameras) · NRCS SNOTEL &amp; CA DWR CDEC (snow) · Open-Meteo Marine · NDBC / CDIP
           buoys · NOAA CO-OPS tides.
         </div>
         {/* Which commit is actually running. Production once sat three commits
@@ -402,7 +431,7 @@ export default function App() {
           {BUILD_DATE && ` · ${BUILD_DATE}`}
         </div>
         <div>
-          SPC outlooks, model maps, and NDOT 511 are routed through the bundled local Express proxy so they render
+          SPC outlooks and model maps are routed through the bundled local Express proxy so they render
           inline. Probabilities are labeled official vs. derived; the “derived” hazard assessment is Claude's
           interpretation, not an official forecast.
         </div>

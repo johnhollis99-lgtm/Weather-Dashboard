@@ -27,15 +27,30 @@ fetched directly from the browser. All data sources are **keyless/public**.
 
 ## Architecture
 ```
-browser ──► NWS, Open-Meteo, BigDataCloud, GOES CDN, Windy embeds   (CORS-OK / framable, direct)
-   └──► /api/* ──► Express proxy ──► SPC outlooks, Tropical Tidbits,
-                                     Open-Meteo model data layer (10-min cache)
+browser ──► NWS, Open-Meteo (all of it, via src/api/omClient.js), Caltrans CWWP2,
+   │         road-camera stills, BigDataCloud, GOES CDN, Windy embeds   (direct)
+   └──► /api/* ──► Express proxy ──► SPC outlooks, Tropical Tidbits, CDEC, NDBC;
+                                     /api/om/* = network fallback only
 link-out only (no embed, no proxy): NDOT 511 (nvroads.com), Zoom Earth
 ```
 - Direct browser APIs: `src/api/*.js` (nws, openMeteo, geocoding, soundingProfile)
   - geocoding: Open-Meteo place search + **BigDataCloud** reverse geocode
     (`api.bigdatacloud.net/data/reverse-geocode-client`, keyless, CORS-enabled)
-- Model data layer fetchers (via `/api/om/*`): `src/api/modelData.js` — `loadModelDataLayer()`
+- **Open-Meteo client: `src/api/omClient.js` — every Open-Meteo call goes through it.** Free tier = 10,000
+  *weighted* calls/day per IP (locations × vars×models/10 × days/7). On 2026-12-30 the old server-side
+  10-min cycle (~19,000/day per open tab) used up Render's shared IP and blanked The Read, meteogram,
+  7-day, Mountains and spot wind. Now browser-direct, per-model TTLs, cached in localStorage under
+  `wx-om:*` (Conductor shares this origin's storage: never touch other keys), last good data ≤ 12 h on a
+  429, and no re-route after a 429. `omClient.test.js` fails if one tab would exceed 5,000 calls/day —
+  adding a request or shortening a TTL must pass it.
+- **Roads & Cameras** (`RoadsCameras.jsx`, `RoadProfile.jsx`, `RoadCam.jsx`; strip under the alerts):
+  `src/lib/corridors.js` = registry (route, milepost range, elevation profile, cameras, outside links);
+  `src/lib/roads.js` = verdict (pure, tested on records from the 2026-12-30 US-50 closure);
+  `src/api/roads.js` = loader for Caltrans CWWP2 `cc` / `lcs` / `cms` / `rwis`.
+  **Rules:** a closure in ANY of the three feeds wins; "Open" is never claimed with a feed missing or
+  > 30 min old. Echo Summit's chain points are "Holding only" and read R-0 even while US-50 is closed.
+  Match on `milepost` (statewide), not `postmile`. Nevada has NO keyless status feed → cameras + link only.
+- Model data layer fetchers: `src/api/modelData.js` — `loadModelDataLayer()`
   returns everything below, normalized, each piece `{ ok, value } | { ok:false, error }`
 - Model data layer transforms (pure, unit-tested against dated real fixtures in
   `src/lib/__fixtures__/<date>/`, re-record with `node scripts/record-fixtures.mjs`):
@@ -94,9 +109,9 @@ link-out only (no embed, no proxy): NDOT 511 (nvroads.com), Zoom Earth
 - `/api/ndot` — NDOT 511 reverse proxy. **No longer used by the UI** (Roads is a link-out
   tile since 2026-12-03, see gotchas); kept only until it is deliberately removed.
 - `/api/model`, `/api/model-info?model=gfs|rrfs|ecmwf` — Tropical Tidbits model maps (Referer + latest-run resolution; whitelisted)
-- `/api/om/{suite,nowcast,levels,ensemble}?lat&lon` and `/api/om/meta` — Open-Meteo model
-  data layer. URLs built server-side from `src/lib/modelSuite.js`; only lat/lon are free
-  inputs. Every upstream response cached 10 min (Open-Meteo fair use), in-flight requests
+- `/api/om/{suite,nowcast,levels,ensemble}?lat&lon` and `/api/om/meta` — FALLBACK for a browser that
+  cannot reach Open-Meteo.  Model data layer. URLs built server-side from `src/lib/modelSuite.js`; only lat/lon are free
+  inputs. Every upstream response cached 60 min, in-flight requests
   de-duplicated, failures never cached.
 - `/api/om/registry/{resorts,resort-levels,marine,spot-wind}` — fixed multi-location Open-Meteo
   calls built from the resort/surf registries (no free inputs), same 10-min cache.
@@ -120,6 +135,12 @@ link-out only (no embed, no proxy): NDOT 511 (nvroads.com), Zoom Earth
   RainViewer over a CARTO basemap) was removed 2026-12-03: CARTO tiles now render an
   "API KEY REQUIRED" watermark with HTTP 200 (so nothing errors), and RainViewer's free
   tier caps zoom at 7. Do not re-add a CARTO basemap or a keyed tile source.
+- Road cameras are plain `<img>` stills from the operators. Caltrans D3 updates each minute (and has a
+  live-video page per camera), D9 every 5; both send `Last-Modified` over CORS, used for the age label.
+  NDOT returns a 540×330 "No live camera feed" card with HTTP 200 for a dead or unknown camera id.
+  NDOT ids were read off nvroads.com/cctv 2026-12-30; if they change, look them up there again.
+- Caltrans D3's `rwis` file has been frozen since 2026-05-19; only D9's is used, and any reading > 90 min
+  old is dropped.
 - NDOT (nvroads.com) → **link-out tile, not an embed** (2026-12-03). Its map uses a Google
   Maps key restricted to NDOT's domain, so any copy served from here fails with
   `RefererNotAllowedMapError` — no header stripping fixes a referer-locked key. NDOT

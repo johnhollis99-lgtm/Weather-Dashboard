@@ -1,12 +1,7 @@
-// Open-Meteo family of APIs. All send permissive CORS headers → browser-direct.
-
-async function getJSON(url) {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`Open-Meteo ${res.status} for ${url}`);
-  const json = await res.json();
-  if (json.error) throw new Error(json.reason || 'Open-Meteo error');
-  return json;
-}
+// Single-location Open-Meteo calls (GFS diagnostics, air quality). Browser-direct
+// through the shared cache in omClient.js.
+import { omFetch } from './omClient.js';
+import { roundCoord } from '../lib/modelSuite.js';
 
 // GFS model output — the convective / thermodynamic diagnostics source.
 export async function getGfs(lat, lon) {
@@ -42,14 +37,14 @@ export async function getGfs(lat, lon) {
   // trend" would be six points. Index-safe: every consumer locates "now" via
   // nearestHourIndex() against the timestamps, never a fixed offset.
   const url =
-    `https://api.open-meteo.com/v1/gfs?latitude=${lat}&longitude=${lon}` +
+    `https://api.open-meteo.com/v1/gfs?latitude=${roundCoord(lat)}&longitude=${roundCoord(lon)}` +
     `&hourly=${hourly}&forecast_days=3&past_days=1&timezone=auto`;
-  return getJSON(url);
+  return omFetch('gfs', url);
 }
 
 export async function getAirQuality(lat, lon) {
   const url =
-    `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}` +
+    `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${roundCoord(lat)}&longitude=${roundCoord(lon)}` +
     `&hourly=us_aqi,pm2_5,pm10,ozone&forecast_days=2&timezone=auto`;
-  return getJSON(url);
+  return omFetch('airQuality', url);
 }

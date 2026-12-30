@@ -1,50 +1,55 @@
-// Model data layer fetchers. Everything Open-Meteo here goes through the
-// Express proxy (/api/om/*), which caches each upstream response for 10 min —
-// Open-Meteo's fair-use terms, and the suite + ensemble are the heaviest
-// requests the dashboard makes. NWS stays browser-direct (CORS-friendly, and
-// App already fetches the gridpoint for other panels).
-//
-// `base` exists only so a Node script can point these at a running server;
-// in the browser it is '' and the calls are same-origin.
+// Model data layer fetchers. Everything Open-Meteo here is browser-direct
+// through src/api/omClient.js (per-model TTLs, persisted cache, last-good data
+// on a rate limit). The Express /api/om/* routes are only the fallback for a
+// network that cannot reach Open-Meteo — read omClient.js before changing that.
+// NWS is browser-direct too, and App already fetches the gridpoint.
 
 import { getGridData, getPoints } from './nws.js';
+import { omFetch } from './omClient.js';
 import { combinedAgreement } from '../lib/agreement.js';
 import { forecastPoint } from '../lib/forecastPoint.js';
 import {
   ENSEMBLE_MODELS,
   LEVELS_HPA,
+  META_IDS,
   bestHourly,
+  ensembleUrl,
   initsFromChips,
+  levelsUrl,
+  metaUrl,
   normalizeNowcast,
   normalizeSuite,
+  nowcastUrl,
   runChips,
+  suiteUrl,
 } from '../lib/modelSuite.js';
 import { derivedSnowLevels, dormantCheck, mergeSnowLevels, officialSnowLevels, passCrossings } from '../lib/snowLevel.js';
 import { HOUR_TRACE_MM, dailyStrips } from '../lib/timingStrips.js';
 import { mToFt } from '../lib/units.js';
 import { passesNear } from '../lib/passes.js';
 
-async function getJSON(url) {
-  const res = await fetch(url);
-  let body = null;
-  try {
-    body = await res.json();
-  } catch {
-    /* non-JSON error page */
-  }
-  if (!res.ok) throw new Error(body?.error || `${res.status} for ${url}`);
-  if (body?.error === true) throw new Error(body.reason || 'Open-Meteo error');
-  return body;
-}
-
 const q = (lat, lon) => `lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`;
 
-export const getSuiteRaw = (lat, lon, base = '') => getJSON(`${base}/api/om/suite?${q(lat, lon)}`);
-export const getNowcastRaw = (lat, lon, base = '') => getJSON(`${base}/api/om/nowcast?${q(lat, lon)}`);
-export const getLevelsRaw = (lat, lon, base = '') => getJSON(`${base}/api/om/levels?${q(lat, lon)}`);
-export const getEnsembleRaw = (lat, lon, base = '') => getJSON(`${base}/api/om/ensemble?${q(lat, lon)}`);
-// { [metaId]: meta.json | { error } } — one call for every model's init time.
-export const getModelMeta = (base = '') => getJSON(`${base}/api/om/meta`);
+export const getSuiteRaw = (lat, lon) => omFetch('suite', suiteUrl(lat, lon), { server: `/api/om/suite?${q(lat, lon)}` });
+export const getNowcastRaw = (lat, lon) => omFetch('nowcast', nowcastUrl(lat, lon), { server: `/api/om/nowcast?${q(lat, lon)}` });
+export const getLevelsRaw = (lat, lon) => omFetch('levels', levelsUrl(lat, lon), { server: `/api/om/levels?${q(lat, lon)}` });
+export const getEnsembleRaw = (lat, lon) => omFetch('ensemble', ensembleUrl(lat, lon), { server: `/api/om/ensemble?${q(lat, lon)}` });
+
+// { [metaId]: meta.json | { error } } — every model's init time. Static files,
+// one per dataset; one missing file must not hide the other chips.
+export async function getModelMeta() {
+  const entries = await Promise.all(
+    META_IDS.map(async (id) => {
+      try {
+        return [id, await omFetch('meta', metaUrl(id))];
+      } catch (err) {
+        return [id, { error: String(err.message || err) }];
+      }
+    }),
+  );
+  if (entries.every(([, m]) => m.error)) throw new Error(entries[0][1].error);
+  return Object.fromEntries(entries);
+}
 
 // Settle every piece independently: one failed upstream must leave the rest
 // usable, and say which piece failed.
@@ -60,13 +65,13 @@ const settle = async (p) => {
  * Fetch and normalize the whole data layer for one location.
  * @returns {Promise<object>} each key is { ok, value } | { ok:false, error }
  */
-export async function loadModelDataLayer({ lat, lon }, { base = '', now = Date.now(), grid = null } = {}) {
+export async function loadModelDataLayer({ lat, lon }, { now = Date.now(), grid = null } = {}) {
   const [meta, suiteRaw, nowRaw, levelsRaw, ensRaw, gridRes] = await Promise.all([
-    settle(getModelMeta(base)),
-    settle(getSuiteRaw(lat, lon, base)),
-    settle(getNowcastRaw(lat, lon, base)),
-    settle(getLevelsRaw(lat, lon, base)),
-    settle(getEnsembleRaw(lat, lon, base)),
+    settle(getModelMeta()),
+    settle(getSuiteRaw(lat, lon)),
+    settle(getNowcastRaw(lat, lon)),
+    settle(getLevelsRaw(lat, lon)),
+    settle(getEnsembleRaw(lat, lon)),
     // Reuse App's gridpoint when it already has one.
     grid ? { ok: true, value: grid } : settle(getPoints(lat, lon).then((p) => getGridData(p.forecastGridData))),
   ]);
